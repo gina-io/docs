@@ -257,6 +257,12 @@ With one, each form in the content is bound through
 form in a modal popin lives inside a `showModal()` dialog — where everything
 outside is inert — its validation live region stays inside the form itself.
 
+This holds whichever trigger opens the popin: a `data-gina-dialog` trigger binds
+the forms with the popin's validator, as a `data-gina-popin-name` trigger does.
+
+*Fixed in 0.7.15:* such a popin opened by a `data-gina-dialog` trigger left its
+forms unbound: they did not validate, and their submit posted the whole page.
+
 Closing the popin tears its forms down — through its close button, its own
 `close()`, `gina.popin.close(name)`, or a
 [client navigation](/guides/client-navigation#after-a-swap) that swaps the page
@@ -287,8 +293,10 @@ held nothing else, the dialog keeps its own content rather than being blanked.
 ### Links inside popins
 
 A link in the content (an `<a href>` with no `id`, no `#` in its URL, no `target` and
-no `download`) loads its page into the same popin instead of navigating the page. A
-link with a `target` opens that window as usual, a link with `download` saves its file,
+no `download`) loads its page into the same popin instead of navigating the page. An
+`<a>` carrying `data-gina-dialog` or `data-gina-dialog-src` is a trigger rather than a link: its
+click opens its dialog, as a `<button>` trigger does (one carrying only `data-gina-dialog-preload`
+stays a link). A link with a `target` opens that window as usual, a link with `download` saves its file,
 and a link whose URL has a scheme other than http(s) (`mailto:`, `tel:`,
 `javascript:`) is left to the browser, as it would be outside a popin. An element
 carrying `gina-popin-close` closes the popin. Any of them that carries `disabled` (any
@@ -346,6 +354,9 @@ clicked, and `gina.popin.close(name)` and a form's `close()` were ignored afterw
 link carrying `download` loaded its file into the popin instead of saving it, and a
 `mailto:`, `tel:` or `javascript:` link failed with an error.
 
+*Fixed in 0.7.15:* an `<a>` carrying `data-gina-dialog` or `data-gina-dialog-src` in the content
+loaded its URL into the current popin instead of opening its dialog.
+
 ## Loading state
 
 While a popin loads, the trigger carries a loading attribute and the container
@@ -385,6 +396,12 @@ the load fails, `error` fires first — a listener that calls `loadContent()` on
 keeps the dialog open with its own content — and the shell closes if nothing handled it,
 so a failed load never leaves a spinner behind. A popin without `preOpen` shows nothing
 while it loads and never enters the state.
+
+*Fixed in 0.7.15:* page code that closed a popin and opened the same popin again in the same task
+(a trigger click, `gina.popin.load(name, url).open()`, a `data-gina-dialog` trigger) saw nothing
+open: the native `close` event of the close ran after the new open and cancelled its load, or
+closed the popin once its content had landed. A click by a person runs in a later task and was
+not affected.
 
 ### A load that never answers
 
@@ -474,6 +491,10 @@ form's HTML answer goes (see [Reacting to the result](/guides/forms-and-validati
 | `success` | the parsed JSON body — a JSON answer that neither redirects nor reloads |
 | `error` | `{ status, error }` — `{ status: 408, error: 'Request Timeout' }` when the [load limit](#a-load-that-never-answers) stopped the load |
 | `destroy` | `{ name, id }` |
+
+*Fixed in 0.7.15:* a `loaded` handler registered on a popin before its first `data-gina-dialog`
+open kept that open from showing anything. Each later open by such a trigger applied the content
+once more than the one before, and a later `data-gina-popin-name` open applied it twice.
 
 :::note Two names that do not fire
 `progress` and `click` exist in the internal event registry but no current code

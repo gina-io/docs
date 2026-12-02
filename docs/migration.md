@@ -89,6 +89,35 @@ and an array body stay shared). **No action required**: `lib/routing` is in the
 browser bundle, so restart each bundle and run `gina bundle:build` to pick it up.
 See [Routing → Requirements](/guides/routing#requirements).
 
+### Fixed — a `data-gina-dialog` trigger opens a popin as a `data-gina-popin-name` trigger does (re-bake)
+
+Three differences between the two triggers are gone:
+
+- A popin constructed with a validator (`new Popin({ name, validator })`) and opened by a
+  `data-gina-dialog` trigger binds its forms: they validate and submit by XHR. Before, they were
+  left unbound and their submit posted the whole page; a form that relied on that page POST now
+  submits by XHR, as it did when a `data-gina-popin-name` trigger opened the popin.
+- A `loaded` handler your page registered on a popin before its first `data-gina-dialog` open no
+  longer keeps that open from showing the content, and each open applies the content once (before,
+  once more per reopen, and twice for a later `data-gina-popin-name` open). A handler that injected
+  the body itself to work around it now sees gina apply it too: drop that injection.
+- An `<a>` carrying `data-gina-dialog` or `data-gina-dialog-src` inside popin content opens its
+  dialog, as a `<button>` trigger does; before, its URL loaded into the current popin.
+
+Re-bake each bundle to pick it up. See [Popins → Forms inside popins](/guides/popin#forms-inside-popins)
+and [Links inside popins](/guides/popin#links-inside-popins).
+
+### Fixed — a popin closed and opened again in the same task opens (re-bake)
+
+Page code that closed a popin and opened the same popin again in the same task (a trigger click,
+`gina.popin.load(name, url).open()`, a `data-gina-dialog` trigger) saw nothing open: the dialog's
+native `close` event, which the browser queues as a task, ran after the new open and cancelled its
+load (a popin with `preOpen`) or closed it once its content had landed. The popin now ignores that
+event when its dialog is open again, so a page that closes the dialog element itself and shows it
+again in one task also keeps it open; an Escape still closes the popin. A click by a person runs in
+a later task and was not affected. **No action required**: re-bake each bundle to pick it up. See
+[Popins → Loading state](/guides/popin#loading-state).
+
 ## 0.7.13 → 0.7.14
 
 ### Fixed — the Inspector reports index usage inside Couchbase subqueries (bundle restart)
