@@ -1147,6 +1147,27 @@ call-expression form is rejected with a console warning and the handler is
 not registered.
 :::
 
+### An answer sent as a file
+
+An answer sent with `Content-Disposition: attachment` (bare or with parameters,
+in any letter case) is saved as a file whatever its type: the browser saves it
+under the header's `filename*` or `filename` (it derives a name when there is
+none), and the success callback receives the file's summary, never its body:
+
+| Key | Value |
+|---|---|
+| `status`, `statusText` | the answer's |
+| `type` | the file's `Content-Type` (`application/octet-stream` when there is none); `responseType` holds the same value |
+| `size` | the file's length in bytes |
+
+A link's answer (`data-gina-link`) is saved the same way. An answer that is not
+an attachment is read as before: a JSON answer is parsed, and an HTML answer is
+handled as described below.
+
+*Fixed in 0.7.15:* a bare `attachment` (or `attachment ;`, or another letter
+case) was read as the page's answer, and an attachment typed JSON or HTML was
+saved and then reported to the error callback as a `422`.
+
 ### HTML answers and popins
 
 A `text/html` answer reaches the success callback as `{ contentType, content, status }`

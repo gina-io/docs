@@ -168,9 +168,12 @@ instead of issuing a second identical `GET`.
 | `"false"` | Never warm, and never serve from a cache entry — a **hard always-refetch guarantee** |
 
 Warm requests are same-origin only, sent without credentials, and only a `2xx`
-non-JSON body is cached — a JSON redirect envelope is left for the click to
-handle. A cache entry never outlives the open it warmed, so reopening fetches
-current content rather than replaying the previous body.
+answer the popin would write is cached (see
+[What happens to the content](#what-happens-to-the-content)): a JSON redirect
+envelope is left for the click to handle, and an answer that is a file stops the
+warm at its headers, so the click loads the URL and saves the file. A cache
+entry never outlives the open it warmed, so reopening fetches current content
+rather than replaying the previous body.
 
 :::warning Preload turns a hover into a GET
 The warm is a real request, fired before any click. If a URL has server-side
@@ -226,6 +229,35 @@ working-but-wrong is the worse outcome.
 :::
 
 ## What happens to the content
+
+A popin writes only an answer meant for it: a `2xx` answer declared as HTML
+(`text/html` or `application/xhtml+xml`) and not sent as an attachment. A JSON
+answer (`application/json`) keeps its protocol, and an empty answer (`204`,
+`205`, an empty body) is applied as before. Any other `2xx` answer (an
+attachment of any type, a text, an SVG or XML document, an image, an archive, an
+answer with no `Content-Type`) is saved as a file from the same request, named
+from its `Content-Disposition` when the answer exposes it, else from the URL's
+last path segment. The popin is then left as it was: a trigger does not open
+its popin, a link keeps the content in place, and a loading shell closes. In dev
+mode a console warning names the URL. Declare `text/html` on every fragment
+meant for a popin.
+
+```mermaid
+flowchart TD
+  A["2xx answer to a popin load"] --> E{"204, 205 or an empty body?"}
+  E -- yes --> P["applied as before"]
+  E -- no --> B{"sent as an attachment?"}
+  B -- yes --> F["saved as a file, the popin left as it was"]
+  B -- no --> C{"application/json?"}
+  C -- yes --> J["the JSON protocol"]
+  C -- no --> D{"text/html or XHTML?"}
+  D -- yes --> W["written into the popin"]
+  D -- no --> F
+```
+
+*Changed in 0.7.15:* every `2xx` answer but JSON was written into the popin, a
+file's bytes included, so markup inside a file (an event-handler attribute, a
+`<script src>`) ran in the page.
 
 Injected popin content follows the same contract as any HTML inserted through
 `innerHTML`:
@@ -306,9 +338,10 @@ carries `disabled` is left as you wrote it.
 
 An `<a>` that has no `href` when the content loads can be given one by your script
 afterwards, for example once the URL of a file is known: its click then follows the
-same rules. A URL that answers with a file is loaded into the popin like any page
-unless the link carries `download`, so write `download` (or a `target`) on such a link
-together with its `href`.
+same rules. A URL that answers with a file is saved rather than written into the
+popin (see [What happens to the content](#what-happens-to-the-content)); still write
+`download` (or a `target`) on such a link together with its `href`, so the browser
+fetches the file itself.
 
 ```html
 <a class="get-file">Download the archive</a>
@@ -356,6 +389,10 @@ link carrying `download` loaded its file into the popin instead of saving it, an
 
 *Fixed in 0.7.15:* an `<a>` carrying `data-gina-dialog` or `data-gina-dialog-src` in the content
 loaded its URL into the current popin instead of opening its dialog.
+
+*Fixed in 0.7.15:* a link without `download` whose URL answered with a file had
+the file's bytes written into the popin, where markup inside the file ran in the
+page.
 
 ## Loading state
 

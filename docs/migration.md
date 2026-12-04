@@ -39,6 +39,28 @@ for its `changes`, read the returned rows instead, or drop the `RETURNING`
 clause. Restart each bundle after the upgrade. See
 [PostgreSQL ORM](/data/postgresql-orm) and [MySQL ORM](/data/mysql-orm).
 
+### Changed — a popin saves an answer it would not write (re-bake)
+
+A popin load (a link in popin content, a popin trigger, a `data-gina-dialog`
+trigger and its preload) now writes into the popin only a `2xx` answer declared
+as HTML (`text/html` or `application/xhtml+xml`) and not sent as an attachment.
+JSON (`application/json`) keeps its protocol, and an empty answer (`204`, `205`,
+an empty body) is applied as before. Every other `2xx` answer is saved as a file
+from the same request, and the popin is left as it was:
+
+- an inline `text/plain` answer, an SVG or XML answer;
+- an HTML body sent with no `Content-Type`, or with another one;
+- an HTML or JSON answer sent as an attachment;
+- JSON typed otherwise (`text/json`, `application/vnd.api+json`).
+
+The file is named from its `Content-Disposition` when the answer exposes it,
+else from the URL's last path segment. In dev mode a `console.warn` names the
+URL of each answer saved this way.
+
+**Action**: declare `text/html` on every fragment meant for a popin, and give a
+link to a file `download` or a `target`. Re-bake each bundle to pick it up. See
+[Popins → What happens to the content](/guides/popin#what-happens-to-the-content).
+
 ### Fixed — a WebSocket session closes when the peer ends its stream (bundle restart)
 
 A WebSocket-over-HTTP/2 session whose peer ended its stream without sending a
@@ -117,6 +139,48 @@ event when its dialog is open again, so a page that closes the dialog element it
 again in one task also keeps it open; an Escape still closes the popin. A click by a person runs in
 a later task and was not affected. **No action required**: re-bake each bundle to pick it up. See
 [Popins → Loading state](/guides/popin#loading-state).
+
+### Fixed — an answer sent as a bare `attachment` is saved (re-bake)
+
+A form's answer, or a link's (`data-gina-link`), sent with
+`Content-Disposition: attachment` is saved whatever the header's spelling: a
+bare `attachment`, `attachment ;` and any letter case
+(`Attachment; filename=…`) fell through before, and the answer was handled as
+the page's content. Both loaders now share one test.
+
+**What to check:** a handler that read the JSON or HTML of an answer its server
+sends with a bare `attachment` now gets a download, and its success callback
+receives the saved file's summary instead (see the next entry). Re-bake each
+bundle to pick it up. See
+[Forms → An answer sent as a file](/guides/forms-and-validation#an-answer-sent-as-a-file).
+
+### Fixed — a form's answer sent as an attachment and typed JSON or HTML reaches `success` (re-bake)
+
+A form's answer sent as an attachment with a JSON or HTML type was saved, and
+then the error callback ran with a `422`: the validator read the saved file's
+body as JSON or HTML, which fails on a file saved from a blob request. It now
+reads the body only when no file was saved, as a link's answers
+(`data-gina-link`) already did, and the success callback receives the saved
+file's summary, `{ status, statusText, responseType, type, size }`.
+
+**What to check:** a page that treated that `422` as the file's success can drop
+the workaround. Re-bake each bundle to pick it up. See
+[Forms → An answer sent as a file](/guides/forms-and-validation#an-answer-sent-as-a-file).
+
+### Security — a popin no longer writes a file's bytes into the page (re-bake)
+
+Up to 0.7.14 a popin load whose URL answered with a file (an attachment, a PDF,
+an archive, a text) wrote the file's bytes into the popin with `innerHTML`: a
+link in popin content, a popin trigger, a `data-gina-dialog` trigger, and the
+preload, which cached such an answer the same way. Markup inside the file (an
+event-handler attribute, a `<script src>`) then ran in the page's origin, so a
+file holding text a user can influence (an upload, an export) could run script
+in the page of whoever opened it through a popin. Such an answer is now saved as
+a file (see the Changed entry above), and the preload stops at its headers.
+
+**Action**: re-bake each bundle. Until you can, give every popin link to a file
+`download` or a `target`. See
+[Popins → Links inside popins](/guides/popin#links-inside-popins).
 
 ## 0.7.13 → 0.7.14
 
