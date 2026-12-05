@@ -68,7 +68,7 @@
     "@babel/plugin-transform-modules-systemjs": "7.29.4",
     "undici": "^7.29.1",
     "ws": "^8.21.0",
-    "http-proxy-middleware": "^3.0.6",
+    "http-proxy-middleware": "^3.0.11",
     "webpack-dev-server": "^5.2.6",
     "launch-editor": "^2.14.2",
     "sirv": "^3.0.2",
