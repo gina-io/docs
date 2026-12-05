@@ -61,6 +61,18 @@ URL of each answer saved this way.
 link to a file `download` or a `target`. Re-bake each bundle to pick it up. See
 [Popins → What happens to the content](/guides/popin#what-happens-to-the-content).
 
+### Changed — a link to another site in a popin is followed by the browser (re-bake)
+
+A link in popin content whose URL is on another site (a root domain other than
+the page's) was loaded into the popin by XHR, which failed unless that site
+allowed it with CORS headers. It is now left to the browser, which follows it in
+the page, as it does outside a popin. A link to the page's own origin, or to
+another origin of the same site (`app.example.com` and `api.example.com`), still
+loads into the popin.
+
+**Action**: give a link that should open another site in a new window a
+`target`. See [Popins → Links inside popins](/guides/popin#links-inside-popins).
+
 ### Fixed — a WebSocket session closes when the peer ends its stream (bundle restart)
 
 A WebSocket-over-HTTP/2 session whose peer ended its stream without sending a
@@ -167,6 +179,15 @@ file's summary, `{ status, statusText, responseType, type, size }`.
 the workaround. Re-bake each bundle to pick it up. See
 [Forms → An answer sent as a file](/guides/forms-and-validation#an-answer-sent-as-a-file).
 
+### Fixed — a JSON redirect whose `target` is `_self` loads into the popin (re-bake)
+
+A JSON answer with `isXhrRedirect` and the `target` `_self` opened a window named
+`__self` instead of loading into the popin: every `target` gained a `_`. Only
+`blank`, `self`, `parent` and `top` gain one now.
+
+**What to check:** a JSON `target` with another name (`report`) now opens the
+window of that exact name; it opened `_report` before.
+
 ### Security — a popin no longer writes a file's bytes into the page (re-bake)
 
 Up to 0.7.14 a popin load whose URL answered with a file (an attachment, a PDF,
@@ -181,6 +202,37 @@ a file (see the Changed entry above), and the preload stops at its headers.
 **Action**: re-bake each bundle. Until you can, give every popin link to a file
 `download` or a `target`. See
 [Popins → Links inside popins](/guides/popin#links-inside-popins).
+
+### Security — a popin no longer loads another site (re-bake)
+
+Up to 0.7.14 a popin requested any URL by XHR: a link in popin content, a popin
+trigger, a `data-gina-dialog` trigger (its click, and its warm for a
+protocol-relative source such as `//host/path`) and a scripted
+`gina.popin.load()`. When another site answered with
+`Access-Control-Allow-Origin`, its markup was written into the popin and ran in
+the page's origin, so a link a user can write into content shown in a popin
+could run another site's script in the page of whoever opened it; a
+protocol-relative URL also kept its credentials. A popin now loads its own site
+only: a link to another site is left to the browser, and any other URL is refused
+before any request (`error` with status `0`, a dev-mode warning naming the URL).
+
+**Action**: re-bake each bundle. If a page loads a popin from another site on
+purpose, serve that content from its own site. See
+[Popins → The `gina.popin` API](/guides/popin#the-ginapopin-api).
+
+### Security — a popin follows a JSON location only when it is an http(s) URL (re-bake)
+
+Up to 0.7.14 a JSON answer to a popin load could redirect anywhere: its
+`location` went to `document.location` or `window.open`, and its `popin.url` or
+`popin.location` was loaded into the popin, with no check. A `location` that was
+a `javascript:` URL ran its script in the page, and a `data:` popin URL had its
+markup written into the popin. They are now followed only when they resolve to
+`http:` or `https:`, a relative URL included; any other is refused (`error` with
+status `422`, a dev-mode warning naming it).
+
+**Action**: re-bake each bundle. An application whose redirects are paths or
+http(s) URLs needs no change. See
+[Popins → What happens to the content](/guides/popin#what-happens-to-the-content).
 
 ## 0.7.13 → 0.7.14
 

@@ -175,6 +175,10 @@ warm at its headers, so the click loads the URL and saves the file. A cache
 entry never outlives the open it warmed, so reopening fetches current content
 rather than replaying the previous body.
 
+*Fixed in 0.7.15:* a source on another origin written protocol-relative
+(`//host/path`) was warmed, and an answer sent with `Access-Control-Allow-Origin`
+was written into the popin at the click.
+
 :::warning Preload turns a hover into a GET
 The warm is a real request, fired before any click. If a URL has server-side
 effects, mark its trigger `data-gina-dialog-preload="false"`. This matters most
@@ -242,6 +246,16 @@ its popin, a link keeps the content in place, and a loading shell closes. In dev
 mode a console warning names the URL. Declare `text/html` on every fragment
 meant for a popin.
 
+A JSON answer that redirects (its `location`, or `popin.location` or `popin.url`
+for a load into the popin) is followed only when that URL resolves to `http:` or
+`https:`, a relative URL included. Any other (`javascript:`, `data:`, a URL that
+cannot be parsed) is refused: the popin fires `error` with status `422`, a
+dev-mode console warning names it, and nothing is followed. A load into the popin
+is held to the page's site as well (see [The `gina.popin` API](#the-ginapopin-api)).
+With `isXhrRedirect`, a `target` named `blank`, `self`, `parent` or `top` is read
+as `_blank`, `_self`, `_parent` or `_top`, and any other `target` (one written with
+its `_` included) is kept as written.
+
 ```mermaid
 flowchart TD
   A["2xx answer to a popin load"] --> E{"204, 205 or an empty body?"}
@@ -258,6 +272,11 @@ flowchart TD
 *Changed in 0.7.15:* every `2xx` answer but JSON was written into the popin, a
 file's bytes included, so markup inside a file (an event-handler attribute, a
 `<script src>`) ran in the page.
+
+*Fixed in 0.7.15:* a JSON answer whose `location` was a `javascript:` URL ran its
+script in the page, a `data:` popin URL was written into the popin, and a
+`target` written `_self` opened a window named `__self` instead of loading into
+the popin.
 
 Injected popin content follows the same contract as any HTML inserted through
 `innerHTML`:
@@ -325,7 +344,11 @@ held nothing else, the dialog keeps its own content rather than being blanked.
 ### Links inside popins
 
 A link in the content (an `<a href>` with no `id`, no `#` in its URL, no `target` and
-no `download`) loads its page into the same popin instead of navigating the page. An
+no `download`) loads its page into the same popin instead of navigating the page,
+when its URL is on the page's site: the page's own origin, or another origin with the
+same root domain (`app.example.com` and `api.example.com` are one site). A link to
+another site is left to the browser, which follows it as it would outside a popin;
+give it a `target` to open it in another window. An
 `<a>` carrying `data-gina-dialog` or `data-gina-dialog-src` is a trigger rather than a link: its
 click opens its dialog, as a `<button>` trigger does (one carrying only `data-gina-dialog-preload`
 stays a link). A link with a `target` opens that window as usual, a link with `download` saves its file,
@@ -338,8 +361,12 @@ carries `disabled` is left as you wrote it.
 
 An `<a>` that has no `href` when the content loads can be given one by your script
 afterwards, for example once the URL of a file is known: its click then follows the
-same rules. A URL that answers with a file is saved rather than written into the
-popin (see [What happens to the content](#what-happens-to-the-content)); still write
+same rules, with one exception: a link given an `href` on another site after the
+content loaded, or a disabled link to another site enabled later, is refused rather
+than followed. The popin fires `error` with status `0` and loads nothing; write such
+a link's `href` before the content loads, or give it a `target`. A URL that answers
+with a file is saved rather than written into the popin (see
+[What happens to the content](#what-happens-to-the-content)); still write
 `download` (or a `target`) on such a link together with its `href`, so the browser
 fetches the file itself.
 
@@ -393,6 +420,25 @@ loaded its URL into the current popin instead of opening its dialog.
 *Fixed in 0.7.15:* a link without `download` whose URL answered with a file had
 the file's bytes written into the popin, where markup inside the file ran in the
 page.
+
+```mermaid
+flowchart TD
+  U["a popin URL: a link, a trigger's source, load()"] --> R["resolved against the page"]
+  R --> O{"the page's own origin?"}
+  O -- yes --> L["loaded into the popin"]
+  O -- no --> S{"http(s), same root domain?"}
+  S -- yes --> L
+  S -- no --> K{"an http(s) link, enabled in the content when it loaded?"}
+  K -- yes --> B["left to the browser"]
+  K -- no --> X["refused: error, status 0"]
+```
+
+*Changed in 0.7.15:* a link to another site was loaded into the popin by XHR. It
+failed unless that site allowed it with CORS headers; when it did, the site's
+markup was written into the popin, where it ran in the page. Such a link is now
+left to the browser, and a trigger whose source is on another site, or a
+`gina.popin.load()` of another site, is refused before any request (see
+[The `gina.popin` API](#the-ginapopin-api)).
 
 ## Loading state
 
@@ -495,7 +541,12 @@ popin — `isLoading` (see [Loading state](#loading-state)).
 
 `open()` throws if the name is unknown, `loadContent()` throws if the popin is
 neither open nor loading, and `load()` throws if the name cannot be resolved — so
-guard calls whose names come from data. Called on a popin instance —
+guard calls whose names come from data. `load()` refuses a URL that is not on the
+page's site (another site, a `data:` or `javascript:` URL, a URL that cannot be
+parsed) before any request: the popin fires `error` with `{ status: 0, error }`, a
+dev-mode console warning names the URL, and the returned handle's `open()` opens
+nothing. A protocol-relative URL (`//host/path`) is read as the absolute URL the
+browser would request. Called on a popin instance —
 `gina.popin.getPopinByName('details').loadContent(html)` — `loadContent()` loads
 into **that** popin; called on `gina.popin` itself it loads into the active one.
 Called on a popin that is still **loading**, it injects into the shell and completes
