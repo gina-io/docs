@@ -351,9 +351,11 @@ another site is left to the browser, which follows it as it would outside a popi
 give it a `target` to open it in another window. An
 `<a>` carrying `data-gina-dialog` or `data-gina-dialog-src` is a trigger rather than a link: its
 click opens its dialog, as a `<button>` trigger does (one carrying only `data-gina-dialog-preload`
-stays a link). A link with a `target` opens that window as usual, a link with `download` saves its file,
-and a link whose URL has a scheme other than http(s) (`mailto:`, `tel:`,
-`javascript:`) is left to the browser, as it would be outside a popin. An element
+stays a link). A link with a `target`, a link with `download` and a link whose URL
+has a scheme other than http(s) (`mailto:`, `tel:`, `javascript:`) are left to the
+browser, as they would be outside a popin: it opens that window, honouring the
+link's `rel` (`noopener`, `noreferrer`), its `referrerpolicy` and the `noopener`
+that `target="_blank"` implies, saves the file, or hands the URL to its handler. An element
 carrying `gina-popin-close` closes the popin. Any of them that carries `disabled` (any
 value but `"false"`) does nothing when clicked, wherever the click lands on it; remove
 the attribute, or set it to `"false"`, and it works again. An `<a>` with no `href` that
@@ -383,8 +385,8 @@ a.setAttribute('download', '');
 
 In a popin registered with the validator, a link inside a form carrying
 `data-gina-form-inherits-data` loads with that data added to its URL as
-`?inheritedData=`. A link given its `href` after the content loaded, and a `download`
-link, do not carry it.
+`?inheritedData=`. A link given its `href` after the content loaded, a `download`
+link and a link with a `target` do not carry it.
 
 While such a load is in flight, the popin waits for the page the user asked for:
 `gina.popin.close(name)` and a form's `close()` are ignored until it lands or fails.
@@ -420,6 +422,13 @@ loaded its URL into the current popin instead of opening its dialog.
 *Fixed in 0.7.15:* a link without `download` whose URL answered with a file had
 the file's bytes written into the popin, where markup inside the file ran in the
 page.
+
+*Fixed in 0.7.15:* a link with a `target` was opened by script, with its `href` and
+`target` alone, so its `rel` did nothing: the opened page kept `window.opener` and
+received the Referer even with `rel="noopener noreferrer"`, and a
+`target="_blank"` link with no `rel` kept the opener as well. In a popin holding a
+form carrying `data-gina-form-inherits-data`, such a link also had
+`?inheritedData=` added to its `href`.
 
 ```mermaid
 flowchart TD

@@ -234,6 +234,24 @@ status `422`, a dev-mode warning naming it).
 http(s) URLs needs no change. See
 [Popins → What happens to the content](/guides/popin#what-happens-to-the-content).
 
+### Security — a link with a `target` in a popin keeps its `rel` (re-bake)
+
+Up to 0.7.14 a popin cancelled the click on a link with a `target` in its content
+and opened that window by script, `window.open(href, target)`, which ignores the
+link's `rel`: the opened page kept `window.opener`, through which a page on
+another site could navigate the application's page, and received the Referer,
+even with `rel="noopener noreferrer"`; a `target="_blank"` link with no `rel`
+kept the opener too. Such a link is now left to the browser, which opens that
+window and honours its `rel`, its `referrerpolicy` and the `noopener` that
+`target="_blank"` implies. Nothing loads into the popin and no redirect starts.
+
+**Action**: re-bake each bundle.
+
+**What to check:** in a popin holding a form carrying
+`data-gina-form-inherits-data`, a link with a `target` no longer gets
+`?inheritedData=` added to its `href`. See
+[Popins → Links inside popins](/guides/popin#links-inside-popins).
+
 ## 0.7.13 → 0.7.14
 
 ### Fixed — the Inspector reports index usage inside Couchbase subqueries (bundle restart)
