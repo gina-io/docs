@@ -449,6 +449,18 @@ left to the browser, and a trigger whose source is on another site, or a
 `gina.popin.load()` of another site, is refused before any request (see
 [The `gina.popin` API](#the-ginapopin-api)).
 
+An HTML answer that something else sends into a popin follows the same rule: the
+answer to a `data-gina-link` anchor that the link plugin registered inside an open
+popin, and the answer to a form inside an open popin. It is written only when the
+URL it came from, read after any redirect, is on the page's site. An answer from
+another site writes nothing (no out-of-band swap either): `error` fires with status
+`0`, on the link plugin's instance for a link and on the form for a form, and in dev
+mode a console warning names the popin and the URL. Outside popins the link plugin
+keeps its cross-origin answers.
+
+*Changed in 0.7.15:* such an answer from another site that allowed the page with
+CORS headers was written into the popin, where it ran in the page.
+
 ## Loading state
 
 While a popin loads, the trigger carries a loading attribute and the container
@@ -540,6 +552,7 @@ gina.popin.getActivePopin();        // the most recently opened OPEN popin, or n
 gina.popin.getPopinContaining(el);  // the popin whose dialog contains el, or null
 gina.popin.getPopinByName(name);
 gina.popin.getPopinById(id);
+gina.popin.isUrlAllowed(url);       // true when url is on the page's site
 gina.popin.destroy(name);
 ```
 
@@ -554,7 +567,9 @@ guard calls whose names come from data. `load()` refuses a URL that is not on th
 page's site (another site, a `data:` or `javascript:` URL, a URL that cannot be
 parsed) before any request: the popin fires `error` with `{ status: 0, error }`, a
 dev-mode console warning names the URL, and the returned handle's `open()` opens
-nothing. A protocol-relative URL (`//host/path`) is read as the absolute URL the
+nothing. `gina.popin.isUrlAllowed(url)` applies that rule (since 0.7.15): it returns `true` for a
+URL on the page's site, the page's own origin or another origin with the same root
+domain, and `false` for any other URL. A protocol-relative URL (`//host/path`) is read as the absolute URL the
 browser would request. Called on a popin instance —
 `gina.popin.getPopinByName('details').loadContent(html)` — `loadContent()` loads
 into **that** popin; called on `gina.popin` itself it loads into the active one.

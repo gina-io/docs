@@ -188,6 +188,18 @@ A JSON answer with `isXhrRedirect` and the `target` `_self` opened a window name
 **What to check:** a JSON `target` with another name (`report`) now opens the
 window of that exact name; it opened `_report` before.
 
+### Fixed — a swapped region's `data-gina-link` anchors are registered (re-bake)
+
+Up to 0.7.14, on a page with a link handler, a region swapped into the page (a
+form answer's out-of-band swap, a client-navigation region) registered none of its
+`data-gina-link` anchors, and the first one did nothing when clicked: the region
+binding called `gina.link.bindLinks(root)` with one argument, which threw after
+giving that anchor an id. `bindLinks(root)` now uses the link instance's own
+options, and refuses an argument that is not an object before touching any anchor.
+
+**Action**: re-bake each bundle. See
+[Forms → The swapped region is live](/guides/forms-and-validation#the-swapped-region-is-live).
+
 ### Security — a popin no longer writes a file's bytes into the page (re-bake)
 
 Up to 0.7.14 a popin load whose URL answered with a file (an attachment, a PDF,
@@ -250,6 +262,23 @@ window and honours its `rel`, its `referrerpolicy` and the `noopener` that
 **What to check:** in a popin holding a form carrying
 `data-gina-form-inherits-data`, a link with a `target` no longer gets
 `?inheritedData=` added to its `href`. See
+[Popins → Links inside popins](/guides/popin#links-inside-popins).
+
+### Security — a popin writes a link's or a form's answer only from its own site (re-bake)
+
+Up to 0.7.14 a `data-gina-link` anchor that the link plugin had registered inside
+an open popin, and a form inside an open popin, wrote their HTML answer into the
+popin whatever site it came from. When another site answered with
+`Access-Control-Allow-Origin`, its markup was written into the popin and ran in the
+page's origin, and a form's out-of-band elements were swapped into the page. Such an
+answer is now written only when the URL it came from, read after any redirect, is
+on the page's site: otherwise nothing is written, `error` fires with status `0` (on
+the link plugin's instance, or on the form), and in dev mode a warning names the
+popin and the URL. The popin's rule is published as `gina.popin.isUrlAllowed(url)`.
+Outside popins the link plugin keeps its cross-origin answers.
+
+**Action**: re-bake each bundle. A link or a form whose answer comes from the page's
+own site needs no change. See
 [Popins → Links inside popins](/guides/popin#links-inside-popins).
 
 ## 0.7.13 → 0.7.14
