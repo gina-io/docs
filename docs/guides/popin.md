@@ -168,9 +168,21 @@ instead of issuing a second identical `GET`.
 | `"false"` | Never warm, and never serve from a cache entry — a **hard always-refetch guarantee** |
 
 Warm requests are same-origin only, sent without credentials, and only a `2xx`
-non-JSON body is cached — a JSON redirect envelope is left for the click to
-handle. A cache entry never outlives the open it warmed, so reopening fetches
-current content rather than replaying the previous body.
+answer the popin would write is cached (see
+[What happens to the content](#what-happens-to-the-content)): a JSON redirect
+envelope is left for the click to handle, and an answer that is a file stops the
+warm at its headers, so the click loads the URL and saves the file. An answer
+that a redirect brought from another site is not cached either: the click loads
+the URL itself, and the popin refuses that answer (see
+[Links inside popins](#links-inside-popins)). A cache
+entry never outlives the open it warmed, so reopening fetches current content
+rather than replaying the previous body.
+
+*Fixed in 0.7.15:* a source on another origin written protocol-relative
+(`//host/path`) was warmed, and an answer sent with `Access-Control-Allow-Origin`
+was written into the popin at the click. A source on the page's own origin that
+answered with a redirect to another site allowing the page with CORS headers had
+that site's answer cached, and the click wrote it into the popin.
 
 :::warning Preload turns a hover into a GET
 The warm is a real request, fired before any click. If a URL has server-side
@@ -227,6 +239,50 @@ working-but-wrong is the worse outcome.
 
 ## What happens to the content
 
+A popin writes only an answer meant for it: a `2xx` answer declared as HTML
+(`text/html` or `application/xhtml+xml`) and not sent as an attachment. A JSON
+answer (`application/json`) keeps its protocol, and an empty answer (`204`,
+`205`, an empty body) is applied as before. Any other `2xx` answer (an
+attachment of any type, a text, an SVG or XML document, an image, an archive, an
+answer with no `Content-Type`) is saved as a file from the same request, named
+from its `Content-Disposition` when the answer exposes it, else from the URL's
+last path segment. The popin is then left as it was: a trigger does not open
+its popin, a link keeps the content in place, and a loading shell closes. In dev
+mode a console warning names the URL. Declare `text/html` on every fragment
+meant for a popin.
+
+A JSON answer that redirects (its `location`, or `popin.location` or `popin.url`
+for a load into the popin) is followed only when that URL resolves to `http:` or
+`https:`, a relative URL included. Any other (`javascript:`, `data:`, a URL that
+cannot be parsed) is refused: the popin fires `error` with status `422`, a
+dev-mode console warning names it, and nothing is followed. A load into the popin
+is held to the page's site as well (see [The `gina.popin` API](#the-ginapopin-api)).
+With `isXhrRedirect`, a `target` named `blank`, `self`, `parent` or `top` is read
+as `_blank`, `_self`, `_parent` or `_top`, and any other `target` (one written with
+its `_` included) is kept as written.
+
+```mermaid
+flowchart TD
+  A["2xx answer to a popin load"] --> E{"204, 205 or an empty body?"}
+  E -- yes --> P["applied as before"]
+  E -- no --> B{"sent as an attachment?"}
+  B -- yes --> F["saved as a file, the popin left as it was"]
+  B -- no --> C{"application/json?"}
+  C -- yes --> J["the JSON protocol"]
+  C -- no --> D{"text/html or XHTML?"}
+  D -- yes --> W["written into the popin"]
+  D -- no --> F
+```
+
+*Changed in 0.7.15:* every `2xx` answer but JSON was written into the popin, a
+file's bytes included, so markup inside a file (an event-handler attribute, a
+`<script src>`) ran in the page.
+
+*Fixed in 0.7.15:* a JSON answer whose `location` was a `javascript:` URL ran its
+script in the page, a `data:` popin URL was written into the popin, and a
+`target` written `_self` opened a window named `__self` instead of loading into
+the popin.
+
 Injected popin content follows the same contract as any HTML inserted through
 `innerHTML`:
 
@@ -256,6 +312,12 @@ With one, each form in the content is bound through
 [validation](/guides/forms-and-validation) and gains a `close` method. Because a
 form in a modal popin lives inside a `showModal()` dialog — where everything
 outside is inert — its validation live region stays inside the form itself.
+
+This holds whichever trigger opens the popin: a `data-gina-dialog` trigger binds
+the forms with the popin's validator, as a `data-gina-popin-name` trigger does.
+
+*Fixed in 0.7.15:* such a popin opened by a `data-gina-dialog` trigger left its
+forms unbound: they did not validate, and their submit posted the whole page.
 
 Closing the popin tears its forms down — through its close button, its own
 `close()`, `gina.popin.close(name)`, or a
@@ -287,10 +349,18 @@ held nothing else, the dialog keeps its own content rather than being blanked.
 ### Links inside popins
 
 A link in the content (an `<a href>` with no `id`, no `#` in its URL, no `target` and
-no `download`) loads its page into the same popin instead of navigating the page. A
-link with a `target` opens that window as usual, a link with `download` saves its file,
-and a link whose URL has a scheme other than http(s) (`mailto:`, `tel:`,
-`javascript:`) is left to the browser, as it would be outside a popin. An element
+no `download`) loads its page into the same popin instead of navigating the page,
+when its URL is on the page's site: the page's own origin, or another origin with the
+same root domain (`app.example.com` and `api.example.com` are one site). A link to
+another site is left to the browser, which follows it as it would outside a popin;
+give it a `target` to open it in another window. An
+`<a>` carrying `data-gina-dialog` or `data-gina-dialog-src` is a trigger rather than a link: its
+click opens its dialog, as a `<button>` trigger does (one carrying only `data-gina-dialog-preload`
+stays a link). A link with a `target`, a link with `download` and a link whose URL
+has a scheme other than http(s) (`mailto:`, `tel:`, `javascript:`) are left to the
+browser, as they would be outside a popin: it opens that window, honouring the
+link's `rel` (`noopener`, `noreferrer`), its `referrerpolicy` and the `noopener`
+that `target="_blank"` implies, saves the file, or hands the URL to its handler. An element
 carrying `gina-popin-close` closes the popin. Any of them that carries `disabled` (any
 value but `"false"`) does nothing when clicked, wherever the click lands on it; remove
 the attribute, or set it to `"false"`, and it works again. An `<a>` with no `href` that
@@ -298,9 +368,14 @@ carries `disabled` is left as you wrote it.
 
 An `<a>` that has no `href` when the content loads can be given one by your script
 afterwards, for example once the URL of a file is known: its click then follows the
-same rules. A URL that answers with a file is loaded into the popin like any page
-unless the link carries `download`, so write `download` (or a `target`) on such a link
-together with its `href`.
+same rules, with one exception: a link given an `href` on another site after the
+content loaded, or a disabled link to another site enabled later, is refused rather
+than followed. The popin fires `error` with status `0` and loads nothing; write such
+a link's `href` before the content loads, or give it a `target`. A URL that answers
+with a file is saved rather than written into the popin (see
+[What happens to the content](#what-happens-to-the-content)); still write
+`download` (or a `target`) on such a link together with its `href`, so the browser
+fetches the file itself.
 
 ```html
 <a class="get-file">Download the archive</a>
@@ -315,8 +390,8 @@ a.setAttribute('download', '');
 
 In a popin registered with the validator, a link inside a form carrying
 `data-gina-form-inherits-data` loads with that data added to its URL as
-`?inheritedData=`. A link given its `href` after the content loaded, and a `download`
-link, do not carry it.
+`?inheritedData=`. A link given its `href` after the content loaded, a `download`
+link and a link with a `target` do not carry it.
 
 While such a load is in flight, the popin waits for the page the user asked for:
 `gina.popin.close(name)` and a form's `close()` are ignored until it lands or fails.
@@ -345,6 +420,62 @@ click handler called the close.
 clicked, and `gina.popin.close(name)` and a form's `close()` were ignored afterwards. A
 link carrying `download` loaded its file into the popin instead of saving it, and a
 `mailto:`, `tel:` or `javascript:` link failed with an error.
+
+*Fixed in 0.7.15:* an `<a>` carrying `data-gina-dialog` or `data-gina-dialog-src` in the content
+loaded its URL into the current popin instead of opening its dialog.
+
+*Fixed in 0.7.15:* a link without `download` whose URL answered with a file had
+the file's bytes written into the popin, where markup inside the file ran in the
+page.
+
+*Fixed in 0.7.15:* a link with a `target` was opened by script, with its `href` and
+`target` alone, so its `rel` did nothing: the opened page kept `window.opener` and
+received the Referer even with `rel="noopener noreferrer"`, and a
+`target="_blank"` link with no `rel` kept the opener as well. In a popin holding a
+form carrying `data-gina-form-inherits-data`, such a link also had
+`?inheritedData=` added to its `href`.
+
+```mermaid
+flowchart TD
+  U["a popin URL: a link, a trigger's source, load()"] --> R["resolved against the page"]
+  R --> O{"the page's own origin?"}
+  O -- yes --> L["loaded into the popin"]
+  O -- no --> S{"http(s), same root domain?"}
+  S -- yes --> L
+  S -- no --> K{"an http(s) link, enabled in the content when it loaded?"}
+  K -- yes --> B["left to the browser"]
+  K -- no --> X["refused: error, status 0"]
+```
+
+*Changed in 0.7.15:* a link to another site was loaded into the popin by XHR. It
+failed unless that site allowed it with CORS headers; when it did, the site's
+markup was written into the popin, where it ran in the page. Such a link is now
+left to the browser, and a trigger whose source is on another site, or a
+`gina.popin.load()` of another site, is refused before any request (see
+[The `gina.popin` API](#the-ginapopin-api)).
+
+An HTML answer that something else sends into a popin follows the same rule: the
+answer to a `data-gina-link` anchor that the link plugin registered inside an open
+popin, and the answer to a form inside an open popin. It is written only when the
+URL it came from, read after any redirect, is on the page's site. An answer from
+another site writes nothing (no out-of-band swap either): `error` fires with status
+`0`, on the link plugin's instance for a link and on the form for a form, and in dev
+mode a console warning names the popin and the URL. Outside popins the link plugin
+keeps its cross-origin answers.
+
+*Changed in 0.7.15:* such an answer from another site that allowed the page with
+CORS headers was written into the popin, where it ran in the page.
+
+The popin's own load follows the same rule: the answer to a link in its content, a
+popin trigger, a `data-gina-dialog` trigger or `gina.popin.load()` is read on the
+URL it came from, after any redirect. An HTML answer from another site writes
+nothing: `error` fires with status `0`, a popin still loading closes, and in dev
+mode a console warning names the popin and the URL. A JSON answer keeps its
+protocol, and a file answer is still saved.
+
+*Changed in 0.7.15:* a URL on the page's site that answered with a redirect to
+another site allowing the page with CORS headers had that site's markup written
+into the popin, where it ran in the page.
 
 ## Loading state
 
@@ -385,6 +516,12 @@ the load fails, `error` fires first — a listener that calls `loadContent()` on
 keeps the dialog open with its own content — and the shell closes if nothing handled it,
 so a failed load never leaves a spinner behind. A popin without `preOpen` shows nothing
 while it loads and never enters the state.
+
+*Fixed in 0.7.15:* page code that closed a popin and opened the same popin again in the same task
+(a trigger click, `gina.popin.load(name, url).open()`, a `data-gina-dialog` trigger) saw nothing
+open: the native `close` event of the close ran after the new open and cancelled its load, or
+closed the popin once its content had landed. A click by a person runs in a later task and was
+not affected.
 
 ### A load that never answers
 
@@ -431,6 +568,7 @@ gina.popin.getActivePopin();        // the most recently opened OPEN popin, or n
 gina.popin.getPopinContaining(el);  // the popin whose dialog contains el, or null
 gina.popin.getPopinByName(name);
 gina.popin.getPopinById(id);
+gina.popin.isUrlAllowed(url);       // true when url is on the page's site
 gina.popin.destroy(name);
 ```
 
@@ -441,7 +579,16 @@ popin — `isLoading` (see [Loading state](#loading-state)).
 
 `open()` throws if the name is unknown, `loadContent()` throws if the popin is
 neither open nor loading, and `load()` throws if the name cannot be resolved — so
-guard calls whose names come from data. Called on a popin instance —
+guard calls whose names come from data. `load()` refuses a URL that is not on the
+page's site (another site, a `data:` or `javascript:` URL, a URL that cannot be
+parsed) before any request: the popin fires `error` with `{ status: 0, error }`, a
+dev-mode console warning names the URL, and the returned handle's `open()` opens
+nothing. Its answer is read on the URL it came from, after any redirect: an HTML
+answer from another site is not written (`error` with `{ status: 0, error }`).
+`gina.popin.isUrlAllowed(url)` applies that rule (since 0.7.15): it returns `true` for a
+URL on the page's site, the page's own origin or another origin with the same root
+domain, and `false` for any other URL. A protocol-relative URL (`//host/path`) is read as the absolute URL the
+browser would request. Called on a popin instance —
 `gina.popin.getPopinByName('details').loadContent(html)` — `loadContent()` loads
 into **that** popin; called on `gina.popin` itself it loads into the active one.
 Called on a popin that is still **loading**, it injects into the shell and completes
@@ -474,6 +621,10 @@ form's HTML answer goes (see [Reacting to the result](/guides/forms-and-validati
 | `success` | the parsed JSON body — a JSON answer that neither redirects nor reloads |
 | `error` | `{ status, error }` — `{ status: 408, error: 'Request Timeout' }` when the [load limit](#a-load-that-never-answers) stopped the load |
 | `destroy` | `{ name, id }` |
+
+*Fixed in 0.7.15:* a `loaded` handler registered on a popin before its first `data-gina-dialog`
+open kept that open from showing anything. Each later open by such a trigger applied the content
+once more than the one before, and a later `data-gina-popin-name` open applied it twice.
 
 :::note Two names that do not fire
 `progress` and `click` exist in the internal event registry but no current code

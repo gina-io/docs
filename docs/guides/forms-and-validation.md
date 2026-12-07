@@ -1147,6 +1147,27 @@ call-expression form is rejected with a console warning and the handler is
 not registered.
 :::
 
+### An answer sent as a file
+
+An answer sent with `Content-Disposition: attachment` (bare or with parameters,
+in any letter case) is saved as a file whatever its type: the browser saves it
+under the header's `filename*` or `filename` (it derives a name when there is
+none), and the success callback receives the file's summary, never its body:
+
+| Key | Value |
+|---|---|
+| `status`, `statusText` | the answer's |
+| `type` | the file's `Content-Type` (`application/octet-stream` when there is none); `responseType` holds the same value |
+| `size` | the file's length in bytes |
+
+A link's answer (`data-gina-link`) is saved the same way. An answer that is not
+an attachment is read as before: a JSON answer is parsed, and an HTML answer is
+handled as described below.
+
+*Fixed in 0.7.15:* a bare `attachment` (or `attachment ;`, or another letter
+case) was read as the page's answer, and an attachment typed JSON or HTML was
+saved and then reported to the error callback as a `422`.
+
 ### HTML answers and popins
 
 A `text/html` answer reaches the success callback as `{ contentType, content, status }`
@@ -1163,6 +1184,14 @@ inside, captured at submit and honoured only while that popin is still open and 
 contains the form. A form that is not inside a popin keeps its answer, whatever popins
 are open at the time — in dev mode the console says so when an older rule would have
 routed it elsewhere. A JSON answer is never routed to a popin.
+
+The popin writes the answer only when it comes from the page's site, read on the URL
+it came from after any redirect (the rule of
+[Popins → Links inside popins](/guides/popin#links-inside-popins)). An answer from
+another site is not written and swaps nothing out of band: `error` fires on the form
+with status `0`, and in dev mode a console warning names the popin and the URL.
+*Changed in 0.7.15:* such an answer was written into the popin, where it ran in the
+page.
 
 :::note The parsed xhr-data is a dev-mode convenience
 The two hidden inputs the popin branch reads are spliced into a layoutless render
@@ -1253,6 +1282,11 @@ Swapped content goes through the same region policy as
 document does not already have are re-created once, forms that **opt in** are bound, and
 `data-gina-link` anchors are registered. Inline scripts never execute — the `innerHTML`
 contract.
+
+*Fixed in 0.7.15:* on a page with a link handler, the region's `data-gina-link` anchors
+were not registered and the first one did nothing when clicked: the region binding
+called `gina.link.bindLinks(root)` with one argument, which threw. With one argument
+`bindLinks(root)` now uses the link instance's own options.
 
 :::note A swap that replaces the submitting form
 With `outerHTML` or `delete` on a target containing the form itself, the form's own

@@ -19,6 +19,284 @@ upward to the target version.
 
 ---
 
+## 0.7.14 → 0.7.15
+
+### Changed — MySQL and PostgreSQL statements that return rows read them (bundle restart)
+
+The MySQL and PostgreSQL connectors took the read path only for a statement
+that starts with `SELECT`. They now ask the driver's answer whether rows came
+back, as the SQLite connector asks the prepared statement:
+
+- a `WITH … SELECT`, a `VALUES` (PostgreSQL) or a `SHOW` returns its rows, where
+  it came back shaped as a write with its rows lost;
+- on PostgreSQL, a write with `RETURNING` returns the rows it returned (the first
+  one under `@return {object}`, all of them without `@return`), where it returned
+  `{ changes, command }`;
+- a `SELECT … INTO`, which returns no rows, gets the write shape.
+
+**Action**: if a PostgreSQL statement with `RETURNING` and no `@return` was read
+for its `changes`, read the returned rows instead, or drop the `RETURNING`
+clause. Restart each bundle after the upgrade. See
+[PostgreSQL ORM](/data/postgresql-orm) and [MySQL ORM](/data/mysql-orm).
+
+### Changed — a popin saves an answer it would not write (re-bake)
+
+A popin load (a link in popin content, a popin trigger, a `data-gina-dialog`
+trigger and its preload) now writes into the popin only a `2xx` answer declared
+as HTML (`text/html` or `application/xhtml+xml`) and not sent as an attachment.
+JSON (`application/json`) keeps its protocol, and an empty answer (`204`, `205`,
+an empty body) is applied as before. Every other `2xx` answer is saved as a file
+from the same request, and the popin is left as it was:
+
+- an inline `text/plain` answer, an SVG or XML answer;
+- an HTML body sent with no `Content-Type`, or with another one;
+- an HTML or JSON answer sent as an attachment;
+- JSON typed otherwise (`text/json`, `application/vnd.api+json`).
+
+The file is named from its `Content-Disposition` when the answer exposes it,
+else from the URL's last path segment. In dev mode a `console.warn` names the
+URL of each answer saved this way.
+
+**Action**: declare `text/html` on every fragment meant for a popin, and give a
+link to a file `download` or a `target`. Re-bake each bundle to pick it up. See
+[Popins → What happens to the content](/guides/popin#what-happens-to-the-content).
+
+### Changed — a link to another site in a popin is followed by the browser (re-bake)
+
+A link in popin content whose URL is on another site (a root domain other than
+the page's) was loaded into the popin by XHR, which failed unless that site
+allowed it with CORS headers. It is now left to the browser, which follows it in
+the page, as it does outside a popin. A link to the page's own origin, or to
+another origin of the same site (`app.example.com` and `api.example.com`), still
+loads into the popin.
+
+**Action**: give a link that should open another site in a new window a
+`target`. See [Popins → Links inside popins](/guides/popin#links-inside-popins).
+
+### Fixed — a WebSocket session closes when the peer ends its stream (bundle restart)
+
+A WebSocket-over-HTTP/2 session whose peer ended its stream without sending a
+Close frame stayed open until your handler closed it or the HTTP/2 connection
+ended, holding one of the connection's concurrent streams. It now ends its own
+side and delivers `onClose(1006)` at once. A Close frame followed by the end of
+the stream still closes with the peer's code. **No action required**: restart
+each bundle to pick it up. See [WebSocket over HTTP/2](/guides/websockets).
+
+### Fixed — a Couchbase `@return {boolean}` statement always answers (bundle restart)
+
+A Couchbase statement annotated `@return {boolean}` could leave its caller waiting
+with no response: when it matched no row (a `SELECT` without `COUNT(`, a `COUNT(`
+with `GROUP BY` that matched nothing, a write without `RETURNING`), when it
+returned a `null` row, and on every failed query, `COUNT(` statements included.
+It now settles `false` when no row comes back and `true` when one does, and a
+failed query rejects with its own error, so your handler receives it.
+
+The value counts the rows the statement returned. A write changes rows without
+returning them unless it ends with `RETURNING`, so a boolean write without it
+settles `false`; add `RETURNING` when the value must report the rows it changed.
+A write with no `@return` resolves `null`.
+
+Restart each bundle after the upgrade.
+
+### Fixed — the Inspector labels a Couchbase `JOIN` or `NEST … ON KEYS` (bundle restart)
+
+Couchbase plans a `JOIN` or a `NEST … ON KEYS` as a `Join` or `Nest` operator that
+reads the joined keyspace by key, and the index badge labelled neither: a `FROM`
+over an expression that feeds one, such as
+`SELECT d.k FROM [ … ] AS x JOIN sample AS d ON KEYS x`, showed the red badge,
+and a join from an indexed keyspace showed only that index. Such a join now adds
+the green *"KV lookup (ON KEYS)"* chip, as `USE KEYS` adds *"KV lookup (USE KEYS)"*.
+**No action required**: restart each bundle to pick it up (server-side only, no
+re-bake). See [Couchbase ORM → the Inspector's index badges](/data/couchbase-orm).
+
+### Fixed — a route lookup leaves the request as it found it (bundle restart and re-bake)
+
+`lib.routing.getRouteByUrl()` tries each candidate rule in turn, and a rule that
+bound a URL value before a later segment failed left that value in `req.params`
+and in the method's data (`req.get`, `req.post`, …). The next candidate started
+from it, so the matched route's own value could lose to the failed one's, and on
+a lookup that matched nothing the request kept it: `self.redirect()`, which looks
+its target up with the request's method and then with GET, could carry it across
+a POST→GET redirect. A rule that does not match now leaves nothing on the
+request, and the request's objects stay the same objects (`req.body`, `req.query`
+and an array body stay shared). **No action required**: `lib/routing` is in the
+browser bundle, so restart each bundle and run `gina bundle:build` to pick it up.
+See [Routing → Requirements](/guides/routing#requirements).
+
+### Fixed — a `data-gina-dialog` trigger opens a popin as a `data-gina-popin-name` trigger does (re-bake)
+
+Three differences between the two triggers are gone:
+
+- A popin constructed with a validator (`new Popin({ name, validator })`) and opened by a
+  `data-gina-dialog` trigger binds its forms: they validate and submit by XHR. Before, they were
+  left unbound and their submit posted the whole page; a form that relied on that page POST now
+  submits by XHR, as it did when a `data-gina-popin-name` trigger opened the popin.
+- A `loaded` handler your page registered on a popin before its first `data-gina-dialog` open no
+  longer keeps that open from showing the content, and each open applies the content once (before,
+  once more per reopen, and twice for a later `data-gina-popin-name` open). A handler that injected
+  the body itself to work around it now sees gina apply it too: drop that injection.
+- An `<a>` carrying `data-gina-dialog` or `data-gina-dialog-src` inside popin content opens its
+  dialog, as a `<button>` trigger does; before, its URL loaded into the current popin.
+
+Re-bake each bundle to pick it up. See [Popins → Forms inside popins](/guides/popin#forms-inside-popins)
+and [Links inside popins](/guides/popin#links-inside-popins).
+
+### Fixed — a popin closed and opened again in the same task opens (re-bake)
+
+Page code that closed a popin and opened the same popin again in the same task (a trigger click,
+`gina.popin.load(name, url).open()`, a `data-gina-dialog` trigger) saw nothing open: the dialog's
+native `close` event, which the browser queues as a task, ran after the new open and cancelled its
+load (a popin with `preOpen`) or closed it once its content had landed. The popin now ignores that
+event when its dialog is open again, so a page that closes the dialog element itself and shows it
+again in one task also keeps it open; an Escape still closes the popin. A click by a person runs in
+a later task and was not affected. **No action required**: re-bake each bundle to pick it up. See
+[Popins → Loading state](/guides/popin#loading-state).
+
+### Fixed — an answer sent as a bare `attachment` is saved (re-bake)
+
+A form's answer, or a link's (`data-gina-link`), sent with
+`Content-Disposition: attachment` is saved whatever the header's spelling: a
+bare `attachment`, `attachment ;` and any letter case
+(`Attachment; filename=…`) fell through before, and the answer was handled as
+the page's content. Both loaders now share one test.
+
+**What to check:** a handler that read the JSON or HTML of an answer its server
+sends with a bare `attachment` now gets a download, and its success callback
+receives the saved file's summary instead (see the next entry). Re-bake each
+bundle to pick it up. See
+[Forms → An answer sent as a file](/guides/forms-and-validation#an-answer-sent-as-a-file).
+
+### Fixed — a form's answer sent as an attachment and typed JSON or HTML reaches `success` (re-bake)
+
+A form's answer sent as an attachment with a JSON or HTML type was saved, and
+then the error callback ran with a `422`: the validator read the saved file's
+body as JSON or HTML, which fails on a file saved from a blob request. It now
+reads the body only when no file was saved, as a link's answers
+(`data-gina-link`) already did, and the success callback receives the saved
+file's summary, `{ status, statusText, responseType, type, size }`.
+
+**What to check:** a page that treated that `422` as the file's success can drop
+the workaround. Re-bake each bundle to pick it up. See
+[Forms → An answer sent as a file](/guides/forms-and-validation#an-answer-sent-as-a-file).
+
+### Fixed — a JSON redirect whose `target` is `_self` loads into the popin (re-bake)
+
+A JSON answer with `isXhrRedirect` and the `target` `_self` opened a window named
+`__self` instead of loading into the popin: every `target` gained a `_`. Only
+`blank`, `self`, `parent` and `top` gain one now.
+
+**What to check:** a JSON `target` with another name (`report`) now opens the
+window of that exact name; it opened `_report` before.
+
+### Fixed — a swapped region's `data-gina-link` anchors are registered (re-bake)
+
+Up to 0.7.14, on a page with a link handler, a region swapped into the page (a
+form answer's out-of-band swap, a client-navigation region) registered none of its
+`data-gina-link` anchors, and the first one did nothing when clicked: the region
+binding called `gina.link.bindLinks(root)` with one argument, which threw after
+giving that anchor an id. `bindLinks(root)` now uses the link instance's own
+options, and refuses an argument that is not an object before touching any anchor.
+
+**Action**: re-bake each bundle. See
+[Forms → The swapped region is live](/guides/forms-and-validation#the-swapped-region-is-live).
+
+### Security — a popin no longer writes a file's bytes into the page (re-bake)
+
+Up to 0.7.14 a popin load whose URL answered with a file (an attachment, a PDF,
+an archive, a text) wrote the file's bytes into the popin with `innerHTML`: a
+link in popin content, a popin trigger, a `data-gina-dialog` trigger, and the
+preload, which cached such an answer the same way. Markup inside the file (an
+event-handler attribute, a `<script src>`) then ran in the page's origin, so a
+file holding text a user can influence (an upload, an export) could run script
+in the page of whoever opened it through a popin. Such an answer is now saved as
+a file (see the Changed entry above), and the preload stops at its headers.
+
+**Action**: re-bake each bundle. Until you can, give every popin link to a file
+`download` or a `target`. See
+[Popins → Links inside popins](/guides/popin#links-inside-popins).
+
+### Security — a popin no longer loads another site (re-bake)
+
+Up to 0.7.14 a popin requested any URL by XHR: a link in popin content, a popin
+trigger, a `data-gina-dialog` trigger (its click, and its warm for a
+protocol-relative source such as `//host/path`) and a scripted
+`gina.popin.load()`. When another site answered with
+`Access-Control-Allow-Origin`, its markup was written into the popin and ran in
+the page's origin, so a link a user can write into content shown in a popin
+could run another site's script in the page of whoever opened it; a
+protocol-relative URL also kept its credentials. A popin now loads its own site
+only: a link to another site is left to the browser, and any other URL is refused
+before any request (`error` with status `0`, a dev-mode warning naming the URL).
+
+**Action**: re-bake each bundle. If a page loads a popin from another site on
+purpose, serve that content from its own site. See
+[Popins → The `gina.popin` API](/guides/popin#the-ginapopin-api).
+
+### Security — a popin follows a JSON location only when it is an http(s) URL (re-bake)
+
+Up to 0.7.14 a JSON answer to a popin load could redirect anywhere: its
+`location` went to `document.location` or `window.open`, and its `popin.url` or
+`popin.location` was loaded into the popin, with no check. A `location` that was
+a `javascript:` URL ran its script in the page, and a `data:` popin URL had its
+markup written into the popin. They are now followed only when they resolve to
+`http:` or `https:`, a relative URL included; any other is refused (`error` with
+status `422`, a dev-mode warning naming it).
+
+**Action**: re-bake each bundle. An application whose redirects are paths or
+http(s) URLs needs no change. See
+[Popins → What happens to the content](/guides/popin#what-happens-to-the-content).
+
+### Security — a link with a `target` in a popin keeps its `rel` (re-bake)
+
+Up to 0.7.14 a popin cancelled the click on a link with a `target` in its content
+and opened that window by script, `window.open(href, target)`, which ignores the
+link's `rel`: the opened page kept `window.opener`, through which a page on
+another site could navigate the application's page, and received the Referer,
+even with `rel="noopener noreferrer"`; a `target="_blank"` link with no `rel`
+kept the opener too. Such a link is now left to the browser, which opens that
+window and honours its `rel`, its `referrerpolicy` and the `noopener` that
+`target="_blank"` implies. Nothing loads into the popin and no redirect starts.
+
+**Action**: re-bake each bundle.
+
+**What to check:** in a popin holding a form carrying
+`data-gina-form-inherits-data`, a link with a `target` no longer gets
+`?inheritedData=` added to its `href`. See
+[Popins → Links inside popins](/guides/popin#links-inside-popins).
+
+### Security — a popin writes a link's or a form's answer only from its own site (re-bake)
+
+Up to 0.7.14 a `data-gina-link` anchor that the link plugin had registered inside
+an open popin, and a form inside an open popin, wrote their HTML answer into the
+popin whatever site it came from. When another site answered with
+`Access-Control-Allow-Origin`, its markup was written into the popin and ran in the
+page's origin, and a form's out-of-band elements were swapped into the page. Such an
+answer is now written only when the URL it came from, read after any redirect, is
+on the page's site: otherwise nothing is written, `error` fires with status `0` (on
+the link plugin's instance, or on the form), and in dev mode a warning names the
+popin and the URL. The popin's rule is published as `gina.popin.isUrlAllowed(url)`.
+Outside popins the link plugin keeps its cross-origin answers.
+
+**Action**: re-bake each bundle. A link or a form whose answer comes from the page's
+own site needs no change. See
+[Popins → Links inside popins](/guides/popin#links-inside-popins).
+
+### Security — a popin writes its own answer only from its own site (re-bake)
+
+Up to 0.7.14 a popin read only the URL it requested: a URL on the page's site that
+answered with a redirect to another site had that site's answer written into the
+popin when the other site allowed the page with `Access-Control-Allow-Origin`, and
+its markup ran in the page's origin; the warm cached such an answer for the click.
+A popin's own load (a link in its content, a popin trigger, a `data-gina-dialog`
+trigger, `gina.popin.load()`) and its warm now read the answer on the URL it came
+from, after any redirect: an HTML answer from another site is not written, `error`
+fires with status `0`, and in dev mode a warning names the popin and the URL. A
+JSON answer keeps its protocol, and a file answer is still saved.
+
+**Action**: re-bake each bundle. A popin whose content comes from the page's own
+site needs no change. See
+[Popins → Links inside popins](/guides/popin#links-inside-popins).
+
 ## 0.7.13 → 0.7.14
 
 ### Fixed — the Inspector reports index usage inside Couchbase subqueries (bundle restart)
