@@ -171,13 +171,18 @@ Warm requests are same-origin only, sent without credentials, and only a `2xx`
 answer the popin would write is cached (see
 [What happens to the content](#what-happens-to-the-content)): a JSON redirect
 envelope is left for the click to handle, and an answer that is a file stops the
-warm at its headers, so the click loads the URL and saves the file. A cache
+warm at its headers, so the click loads the URL and saves the file. An answer
+that a redirect brought from another site is not cached either: the click loads
+the URL itself, and the popin refuses that answer (see
+[Links inside popins](#links-inside-popins)). A cache
 entry never outlives the open it warmed, so reopening fetches current content
 rather than replaying the previous body.
 
 *Fixed in 0.7.15:* a source on another origin written protocol-relative
 (`//host/path`) was warmed, and an answer sent with `Access-Control-Allow-Origin`
-was written into the popin at the click.
+was written into the popin at the click. A source on the page's own origin that
+answered with a redirect to another site allowing the page with CORS headers had
+that site's answer cached, and the click wrote it into the popin.
 
 :::warning Preload turns a hover into a GET
 The warm is a real request, fired before any click. If a URL has server-side
@@ -461,6 +466,17 @@ keeps its cross-origin answers.
 *Changed in 0.7.15:* such an answer from another site that allowed the page with
 CORS headers was written into the popin, where it ran in the page.
 
+The popin's own load follows the same rule: the answer to a link in its content, a
+popin trigger, a `data-gina-dialog` trigger or `gina.popin.load()` is read on the
+URL it came from, after any redirect. An HTML answer from another site writes
+nothing: `error` fires with status `0`, a popin still loading closes, and in dev
+mode a console warning names the popin and the URL. A JSON answer keeps its
+protocol, and a file answer is still saved.
+
+*Changed in 0.7.15:* a URL on the page's site that answered with a redirect to
+another site allowing the page with CORS headers had that site's markup written
+into the popin, where it ran in the page.
+
 ## Loading state
 
 While a popin loads, the trigger carries a loading attribute and the container
@@ -567,7 +583,9 @@ guard calls whose names come from data. `load()` refuses a URL that is not on th
 page's site (another site, a `data:` or `javascript:` URL, a URL that cannot be
 parsed) before any request: the popin fires `error` with `{ status: 0, error }`, a
 dev-mode console warning names the URL, and the returned handle's `open()` opens
-nothing. `gina.popin.isUrlAllowed(url)` applies that rule (since 0.7.15): it returns `true` for a
+nothing. Its answer is read on the URL it came from, after any redirect: an HTML
+answer from another site is not written (`error` with `{ status: 0, error }`).
+`gina.popin.isUrlAllowed(url)` applies that rule (since 0.7.15): it returns `true` for a
 URL on the page's site, the page's own origin or another origin with the same root
 domain, and `false` for any other URL. A protocol-relative URL (`//host/path`) is read as the absolute URL the
 browser would request. Called on a popin instance —

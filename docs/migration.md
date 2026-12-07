@@ -281,6 +281,22 @@ Outside popins the link plugin keeps its cross-origin answers.
 own site needs no change. See
 [Popins → Links inside popins](/guides/popin#links-inside-popins).
 
+### Security — a popin writes its own answer only from its own site (re-bake)
+
+Up to 0.7.14 a popin read only the URL it requested: a URL on the page's site that
+answered with a redirect to another site had that site's answer written into the
+popin when the other site allowed the page with `Access-Control-Allow-Origin`, and
+its markup ran in the page's origin; the warm cached such an answer for the click.
+A popin's own load (a link in its content, a popin trigger, a `data-gina-dialog`
+trigger, `gina.popin.load()`) and its warm now read the answer on the URL it came
+from, after any redirect: an HTML answer from another site is not written, `error`
+fires with status `0`, and in dev mode a warning names the popin and the URL. A
+JSON answer keeps its protocol, and a file answer is still saved.
+
+**Action**: re-bake each bundle. A popin whose content comes from the page's own
+site needs no change. See
+[Popins → Links inside popins](/guides/popin#links-inside-popins).
+
 ## 0.7.13 → 0.7.14
 
 ### Fixed — the Inspector reports index usage inside Couchbase subqueries (bundle restart)
