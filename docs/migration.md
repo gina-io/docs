@@ -215,6 +215,10 @@ a file (see the Changed entry above), and the preload stops at its headers.
 `download` or a `target`. See
 [Popins → Links inside popins](/guides/popin#links-inside-popins).
 
+A security advisory,
+[GHSA-65v8-fpc7-pw46](https://github.com/gina-io/gina/security/advisories/GHSA-65v8-fpc7-pw46),
+accompanies this fix.
+
 ### Security — a popin no longer loads another site (re-bake)
 
 Up to 0.7.14 a popin requested any URL by XHR: a link in popin content, a popin
@@ -232,6 +236,10 @@ before any request (`error` with status `0`, a dev-mode warning naming the URL).
 purpose, serve that content from its own site. See
 [Popins → The `gina.popin` API](/guides/popin#the-ginapopin-api).
 
+A security advisory,
+[GHSA-9h4v-q5g8-j2p7](https://github.com/gina-io/gina/security/advisories/GHSA-9h4v-q5g8-j2p7),
+accompanies this fix.
+
 ### Security — a popin follows a JSON location only when it is an http(s) URL (re-bake)
 
 Up to 0.7.14 a JSON answer to a popin load could redirect anywhere: its
@@ -245,6 +253,10 @@ status `422`, a dev-mode warning naming it).
 **Action**: re-bake each bundle. An application whose redirects are paths or
 http(s) URLs needs no change. See
 [Popins → What happens to the content](/guides/popin#what-happens-to-the-content).
+
+A security advisory,
+[GHSA-9h4v-q5g8-j2p7](https://github.com/gina-io/gina/security/advisories/GHSA-9h4v-q5g8-j2p7),
+accompanies this fix.
 
 ### Security — a link with a `target` in a popin keeps its `rel` (re-bake)
 
@@ -264,6 +276,10 @@ window and honours its `rel`, its `referrerpolicy` and the `noopener` that
 `?inheritedData=` added to its `href`. See
 [Popins → Links inside popins](/guides/popin#links-inside-popins).
 
+A security advisory,
+[GHSA-r2hm-w9f3-8fxx](https://github.com/gina-io/gina/security/advisories/GHSA-r2hm-w9f3-8fxx),
+accompanies this fix.
+
 ### Security — a popin writes a link's or a form's answer only from its own site (re-bake)
 
 Up to 0.7.14 a `data-gina-link` anchor that the link plugin had registered inside
@@ -281,6 +297,10 @@ Outside popins the link plugin keeps its cross-origin answers.
 own site needs no change. See
 [Popins → Links inside popins](/guides/popin#links-inside-popins).
 
+A security advisory,
+[GHSA-9h4v-q5g8-j2p7](https://github.com/gina-io/gina/security/advisories/GHSA-9h4v-q5g8-j2p7),
+accompanies this fix.
+
 ### Security — a popin writes its own answer only from its own site (re-bake)
 
 Up to 0.7.14 a popin read only the URL it requested: a URL on the page's site that
@@ -296,6 +316,10 @@ JSON answer keeps its protocol, and a file answer is still saved.
 **Action**: re-bake each bundle. A popin whose content comes from the page's own
 site needs no change. See
 [Popins → Links inside popins](/guides/popin#links-inside-popins).
+
+A security advisory,
+[GHSA-9h4v-q5g8-j2p7](https://github.com/gina-io/gina/security/advisories/GHSA-9h4v-q5g8-j2p7),
+accompanies this fix.
 
 ## 0.7.13 → 0.7.14
 
