@@ -19,6 +19,32 @@ upward to the target version.
 
 ---
 
+## 0.7.15 → 0.7.16
+
+### Security — the `engine.io` floor is raised to `^6.6.13` (bundle restart)
+
+Gina now declares `engine.io` `^6.6.13` instead of `^6.6.10`. `6.6.13` is the first release
+patched for both [GHSA-v775-f652-7rv6](https://github.com/advisories/GHSA-v775-f652-7rv6),
+fixed in 6.6.12 (a WebSocket upgrade request on a path that is not engine.io's own, whose client
+resets the connection within a second, could end the process), and
+[GHSA-c8pq-854x-25q2](https://github.com/advisories/GHSA-c8pq-854x-25q2) (a polling request body
+sent in many small chunks could exhaust the memory). Gina loads engine.io only for a bundle whose
+`settings.json` sets `ioServer.integrationMode` to `"attach"`, so only such a bundle was exposed —
+when its install resolved an engine.io before 6.6.13 (before 6.6.12 for the first), through the
+`websocket` transport for the first and the `polling` transport for the second, both in
+engine.io's default `transports`. engine.io's advisory notes that most reverse proxies, which join
+the chunks of a request body, stop the second. `^6.6.10` already let a fresh install resolve a
+patched release, so the exposure came from an older install or a lockfile that kept an affected
+one; with the new floor, an install of this version cannot resolve an affected engine.io.
+
+engine.io 6.6.13 also refuses, by default, a polling request body of more than 10,000 chunks
+(`413`) or one that takes more than 30 seconds to arrive (`408`); `maxBufferedChunks` and
+`httpRequestBodyTimeout` (in ms) in the `ioServer` block change them.
+
+**What to check:** nothing if no bundle sets `ioServer`. Otherwise, restart the bundles in
+attach mode after upgrading so they load the new engine.io. If you cannot upgrade yet,
+`npm update engine.io` moves an older lockfile to a patched release inside `^6.6.10`.
+
 ## 0.7.14 → 0.7.15
 
 ### Changed — MySQL and PostgreSQL statements that return rows read them (bundle restart)
