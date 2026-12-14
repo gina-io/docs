@@ -50,7 +50,7 @@
     ]
   },
   "engines": {
-    "node": ">=20.0"
+    "node": ">=20.19.0"
   },
   "overrides": {
     "joi": "^18.3.1",
@@ -76,6 +76,7 @@
     "websocket-driver": "^0.8.3",
     "tinypool": "^2.1.2",
     "katex": "^0.18.2",
+    "css-what": "^8.1.0",
     "gray-matter": {
       "js-yaml": "^3.15.0"
     },
