@@ -776,6 +776,15 @@ message is rendered**, at the single point every log message passes through, so
 the masked line is what stdout, `gina tail`, the file transport and the Inspector
 all receive — in text and JSON mode alike.
 
+A redirect is logged by a line of its own, such as `GET [303] /target`, written once
+`self.redirect()` has sent its answer. From 0.7.16 that line holds the target without
+its query string and fragment: a target on another site (an identity provider's
+authorize URL, a storage provider's signed URL) carries values meant for that site,
+such as `state`, `login_hint` or a signature, that no list of names can all cover.
+The full target is logged at `debug`, through the same rules, and the `Location`
+header is unchanged; for a target on the same site, the access line of the request
+that follows logs its query again.
+
 Redaction is **on by default** and configured per bundle in `settings.json`:
 
 ```json
@@ -797,8 +806,10 @@ Two rule sources compose:
   (`https://user:PASSWORD@host` keeps the user); `Bearer` / `Basic` credentials;
   named credential query keys — `token`, `access_token`, `refresh_token`, `id_token`,
   `api_key`, `secret`, `client_secret`, `password`, `passwd`, `pwd`, `passcode`, `auth`,
-  `authorization`, `signature`, `sig`, `otp`, `session_token` — with the key kept and
-  the value masked; and api-key style headers (`x-api-key`, `x-auth-token`, …).
+  `authorization`, `signature`, `sig`, `otp`, `session_token`, and from 0.7.16 the
+  signature of an S3 or GCS signed URL (`X-Amz-Signature`, `X-Goog-Signature`) — with
+  the key kept and the value masked; and api-key style headers (`x-api-key`,
+  `x-auth-token`, …).
   Generic keys such as `code`, `key` or `session` are left alone, so
   `?code=FR&sort=name` logs unchanged.
 - **`secrets`** — every value the [secrets resolver](/guides/secrets) substituted for a

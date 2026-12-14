@@ -60,6 +60,24 @@ Isaac, gina's default engine, was not affected: its request has no `get`.
 
 **What to check:** nothing on Isaac. On Express, restart each bundle after upgrading.
 
+### Security — a redirect's info line leaves out the target's query string, and signed-URL signatures are masked (bundle restart)
+
+`self.redirect()` logged its whole target at `info`, as `GET [303] /target?…`. A target that an
+action built for another site — an identity provider's authorize URL with its `state` and
+`login_hint`, a storage provider's signed URL — was written with every value in it, and in a
+bundle without a session the fields a `POST` carried across the redirect were written there too.
+The `info` line now holds the target without its query string and fragment; the full target is
+logged at `debug`, through the same redaction, and the `Location` header is unchanged.
+
+Log redaction also masks the signature of an S3 SigV4 presigned URL (`X-Amz-Signature`) and of a
+GCS V4 signed URL (`X-Goog-Signature`) on every log line: the built-in credential keys did not
+match these prefixed names. A URL signed with temporary credentials was already masked from its
+`X-Amz-Security-Token` on.
+
+**What to check:** restart each bundle after upgrading. A log search that read a redirect's query
+string from its `info` line finds it at `debug`, or, for a target on the same site, in the access
+line of the request that follows.
+
 ### Fixed — the popin names a saved file in linear time (re-bake)
 
 When a popin's answer is a file that gives no `Content-Disposition` name, the popin names it from
