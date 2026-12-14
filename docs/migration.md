@@ -45,6 +45,30 @@ engine.io 6.6.13 also refuses, by default, a polling request body of more than 1
 attach mode after upgrading so they load the new engine.io. If you cannot upgrade yet,
 `npm update engine.io` moves an older lockfile to a patched release inside `^6.6.10`.
 
+### Security — `self.redirect()` on the Express engine no longer carries one request's fields to another (bundle restart)
+
+On the Express engine, a POST action that called `self.redirect()` with a path could, since 0.7.15,
+leave its fields on the `get` function that Express's request prototype shares between all
+requests. A later redirect, from any request, then carried them to its target, in place of its own
+value when a name matched, and a POST field named `name` made the redirect answer 500.
+`getRouteByUrl()`, which resolves the path, puts the request back as it found it after a candidate
+route fails; for a POST it deleted the request's own `get`, whose value is `undefined`, and that
+uncovered the shared function. It now puts back the request's own value, and the route matcher
+never writes into a value the request does not own.
+
+Isaac, gina's default engine, was not affected: its request has no `get`.
+
+**What to check:** nothing on Isaac. On Express, restart each bundle after upgrading.
+
+### Fixed — the popin names a saved file in linear time (re-bake)
+
+When a popin's answer is a file that gives no `Content-Disposition` name, the popin names it from
+the last segment of its URL. Trimming the trailing `/` used a regular expression that took
+quadratic time on a URL with many `/` before that segment; a loop trims them in linear time now,
+and the names are the same.
+
+**What to check:** nothing; rebuild each bundle to take it (the fix is in the browser bundle).
+
 ## 0.7.14 → 0.7.15
 
 ### Changed — MySQL and PostgreSQL statements that return rows read them (bundle restart)
