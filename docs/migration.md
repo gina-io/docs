@@ -60,6 +60,10 @@ Isaac, gina's default engine, was not affected: its request has no `get`.
 
 **What to check:** nothing on Isaac. On Express, restart each bundle after upgrading.
 
+A security advisory,
+[GHSA-7cmw-69rg-g939](https://github.com/gina-io/gina/security/advisories/GHSA-7cmw-69rg-g939),
+accompanies this fix.
+
 ### Security — a redirect's info line leaves out the target's query string, and signed-URL signatures are masked (bundle restart)
 
 `self.redirect()` logged its whole target at `info`, as `GET [303] /target?…`. A target that an
@@ -77,6 +81,10 @@ match these prefixed names. A URL signed with temporary credentials was already 
 **What to check:** restart each bundle after upgrading. A log search that read a redirect's query
 string from its `info` line finds it at `debug`, or, for a target on the same site, in the access
 line of the request that follows.
+
+A security advisory,
+[GHSA-xc6q-r4rf-x37g](https://github.com/gina-io/gina/security/advisories/GHSA-xc6q-r4rf-x37g),
+accompanies this fix.
 
 ### Fixed — the popin names a saved file in linear time (re-bake)
 
