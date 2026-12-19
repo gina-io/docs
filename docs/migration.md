@@ -83,6 +83,20 @@ statement. A statement that was already sent is never sent again, because a writ
 **What to do:** restart the bundles after upgrading. Look at any code that retries these queries by
 itself: the two limits add up.
 
+### Added — `queryTimeout` limits how long a MySQL or PostgreSQL statement waits for its answer (bundle restart)
+
+A statement whose answer never came, from a server that hangs or over a link that dropped, kept its
+caller and a connection of the pool waiting without limit. Set `queryTimeout` on the connector entry,
+in milliseconds, to end the wait: the query fails with a transient error and its connection is closed.
+
+- **It is off by default**: nothing changes until an entry sets it.
+- **The statement may still have run**, and Gina never sends it again. Check before you repeat a write.
+- If your bundles render transient errors as `503`, a statement that reaches the limit gets a `503`.
+
+**What to do:** nothing, unless you want the limit. To choose one, see
+[MySQL](/data/mysql-orm#when-an-answer-never-comes) or
+[PostgreSQL](/data/postgresql-orm#when-an-answer-never-comes).
+
 ---
 
 ## 0.7.15 → 0.7.16

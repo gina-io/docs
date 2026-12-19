@@ -121,6 +121,7 @@ flowchart TD
 | `ssl` | (none) | SSL options passed directly to `pg` |
 | `readyTimeout` | `50000` | How long, in milliseconds, the bundle keeps trying to connect at boot while the server is not up yet. See [When the server is not up yet](#when-the-server-is-not-up-yet) |
 | `retryTimeout` | `2000` | How long, in milliseconds, a query tries to get a connection again while the server cannot be reached; `0` turns it off. See [When the server cannot be reached for a moment](#when-the-server-cannot-be-reached-for-a-moment) |
+| `queryTimeout` | (no limit) | How long, in milliseconds, a statement may wait for its answer. At the limit the query fails and its connection is closed. See [When an answer never comes](#when-an-answer-never-comes) |
 
 The entry key (`"mydb"` above) is the model name you pass to `getModel()` in
 controllers. See the
@@ -170,6 +171,42 @@ write could then run twice. That query returns its error, and your code decides:
 - The log gets one warning per outage, and one line when the server can be reached again.
 - A pool that stays busy longer than `connectionTimeout` is not an outage: that query fails as before,
   with `timeout exceeded when trying to connect`.
+
+### When an answer never comes
+
+A statement has no time limit by default. When its answer never comes, because the server hangs or
+the link dropped without a word, its caller waits, and the connection is not available to other
+queries. Set `queryTimeout` on the connector entry to limit the wait, in milliseconds:
+
+```json title="src/api/config/connectors.json"
+{
+  "mydb": {
+    "connector"   : "postgresql",
+    "database"    : "mydb",
+    "queryTimeout": 5000
+  }
+}
+```
+
+At the limit, the query fails with an error whose `isTransient` is `true` and whose
+`transientReason` is `postgres:query-timeout`. Its connection is closed, and the pool opens another one
+when a query needs it.
+
+**The statement may still have run.** The limit says that no answer came, not that nothing was done.
+Gina never sends the statement again: before your code repeats a write, check whether it is there, or
+make the write safe to repeat.
+
+- The limit covers the whole answer, rows included, so set it above your slowest statement.
+- The time a query waits for a connection does not count.
+- The server may go on with the statement after the connection is closed. To stop it there too, set
+  a limit on the server: `statement_timeout` (in milliseconds).
+- A client that your code takes for a transaction has the same limit, but `pg` leaves that client
+  open: the next statements on it wait for the lost answer and time out in turn. Release it with
+  the error, `client.release(err)`: the pool then closes it, and the server rolls the transaction
+  back, unless the answer that got lost was the one to `COMMIT`: the transaction may then be done.
+- A value that is not a number of milliseconds above 0, such as `"30s"`, is ignored, with one
+  warning at boot. The `queryTimeout` of a
+  [route](/guides/routing), which accepts `"30s"`, is another setting: it limits `self.query()`.
 
 ---
 
@@ -318,7 +355,8 @@ connection failure in SQLSTATE class `08` as `postgres:connection-exception` —
 each a positive signal that a retry after backoff can succeed. The connection
 errors that `pg` reports without any code are recognized too: a connection lost
 while a query runs is `postgres:connection-terminated`, one that could not be
-opened in time `postgres:connection-timeout`. The classifier
+opened in time `postgres:connection-timeout`, and a statement that reached
+[`queryTimeout`](#when-an-answer-never-comes) `postgres:query-timeout`. The classifier
 is deliberately conservative: anything unrecognized
 is reported permanent. See
 [Transient vs permanent errors](/guides/models#transient-vs-permanent-errors)

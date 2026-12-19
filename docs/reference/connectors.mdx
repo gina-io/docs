@@ -365,6 +365,7 @@ npm install mysql2
 | `ssl` | object | — | SSL options passed directly to `mysql2`. See [mysql2 SSL docs](https://github.com/sidorares/node-mysql2#ssl-options) |
 | `readyTimeout` | number (ms) | `50000` | How long the bundle keeps trying to connect at boot while the server is not up yet, before it reports the last error and exits. A refused password or an unknown database is reported at once. Must stay below the CLI start budget (~64s) to take effect — see the [MySQL ORM guide](/data/mysql-orm#when-the-server-is-not-up-yet) |
 | `retryTimeout` | number (ms) | `2000` | How long a query tries to get a connection again while the server cannot be reached. Nothing has been sent at that point, and a statement that was sent is never sent again. When set, it also limits the wait for a connection that gets no answer. `0` turns it off — see the [MySQL ORM guide](/data/mysql-orm#when-the-server-cannot-be-reached-for-a-moment) |
+| `queryTimeout` | number (ms) | — | How long a statement may wait for its whole answer. At the limit the query fails with a transient error and its connection is closed; the statement may still have run, and it is never sent again. Unset or `0`: no limit — see the [MySQL ORM guide](/data/mysql-orm#when-an-answer-never-comes) |
 
 For the full ORM workflow — entity classes, SQL files with `?` placeholders,
 `@param`/`@return` annotations, pooling and transactions — see the
@@ -436,6 +437,7 @@ npm install pg
 | `ssl` | object | — | SSL options passed directly to `pg`. See [node-postgres SSL docs](https://node-postgres.com/features/ssl) |
 | `readyTimeout` | number (ms) | `50000` | How long the bundle keeps trying to connect at boot while the server is not up yet, before it reports the last error and exits. A refused password or an unknown database is reported at once. Must stay below the CLI start budget (~64s) to take effect — see the [PostgreSQL ORM guide](/data/postgresql-orm#when-the-server-is-not-up-yet) |
 | `retryTimeout` | number (ms) | `2000` | How long a query tries to get a connection again while the server cannot be reached. Nothing has been sent at that point, and a statement that was sent is never sent again. When set, it also limits the wait for a connection that gets no answer. `0` turns it off — see the [PostgreSQL ORM guide](/data/postgresql-orm#when-the-server-cannot-be-reached-for-a-moment) |
+| `queryTimeout` | number (ms) | — | How long a statement may wait for its whole answer. At the limit the query fails with a transient error and its connection is closed; the statement may still have run, and it is never sent again. Unset or `0`: no limit — see the [PostgreSQL ORM guide](/data/postgresql-orm#when-an-answer-never-comes) |
 
 For the full ORM workflow — entity classes, SQL files with `$1`, `$2`, …
 placeholders, `@param`/`@return` annotations, pool tuning and transactions —
