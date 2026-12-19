@@ -19,6 +19,35 @@ upward to the target version.
 
 ---
 
+## 0.7.16 → 0.7.17
+
+### Security — the JSZip copy behind `lib/archiver` moves to 3.10.2, and `decompress()` checks every name first (bundle restart)
+
+`lib/archiver` loads its own copy of JSZip, which moves from 3.2.1 to 3.10.2. Two published
+advisories match 3.2.1, both on its reading side, which gina uses only in
+`lib.archiver.decompress()`, and through it in `gina project:restore`:
+[GHSA-jg8v-48h5-wgxg](https://github.com/advisories/GHSA-jg8v-48h5-wgxg) (prototype pollution)
+and [GHSA-36fh-84j7-cv5h](https://github.com/advisories/GHSA-36fh-84j7-cv5h) (path traversal).
+In the archives tested on 3.2.1, gina's own check refused every entry that left the target
+directory, and nothing was added to `Object.prototype`.
+
+What `decompress()` does differently:
+
+- An entry named `__proto__` (it was dropped without an error) or `hasOwnProperty` (it made the
+  whole archive fail) is extracted like any other file.
+- Every entry name is checked before anything is written. An archive with an entry that leaves the
+  target, or a file entry that names the target itself, is refused with nothing written; the
+  entries listed before it used to stay on disk.
+- A `../x/` directory entry is created as `x/` inside the target; it used to refuse the archive.
+
+`compress()` keeps its API.
+
+**What to check:** restart each bundle after upgrading. Code that cleaned up a partly extracted
+directory after an « unsafe entry path » error has nothing to clean any more; an error met while an
+entry is read or written can still leave the earlier ones in place.
+
+---
+
 ## 0.7.15 → 0.7.16
 
 ### Security — the `engine.io` floor is raised to `^6.6.13` (bundle restart)
