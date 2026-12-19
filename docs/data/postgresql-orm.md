@@ -120,6 +120,7 @@ flowchart TD
 | `connectionTimeout` | `2000` | Milliseconds to wait for a connection before timing out (`connectionTimeoutMillis`). It limits one attempt; `readyTimeout` limits all of them at boot |
 | `ssl` | (none) | SSL options passed directly to `pg` |
 | `readyTimeout` | `50000` | How long, in milliseconds, the bundle keeps trying to connect at boot while the server is not up yet. See [When the server is not up yet](#when-the-server-is-not-up-yet) |
+| `retryTimeout` | `2000` | How long, in milliseconds, a query tries to get a connection again while the server cannot be reached; `0` turns it off. See [When the server cannot be reached for a moment](#when-the-server-cannot-be-reached-for-a-moment) |
 
 The entry key (`"mydb"` above) is the model name you pass to `getModel()` in
 controllers. See the
@@ -142,8 +143,33 @@ Two limits to know:
 - `gina bundle:start` ends a bundle that is not ready after about 64 seconds, so a `readyTimeout`
   at or above that has no effect there.
 
-This covers the boot only. A query that fails later, during an outage, still returns its error to
-your code: see [Transient vs permanent errors](#transient-vs-permanent-errors).
+This covers the boot. For a query during a later outage, see the next section.
+
+### When the server cannot be reached for a moment
+
+A query that needs a new connection while the server is down, during a restart or a short network
+failure, does not fail at once. The pool tries to open the connection again for up to 2 seconds,
+and the statement is sent once a connection is there. A connection that your code takes from the
+pool for a transaction gets the same treatment.
+
+**A statement that was already sent is never sent again.** Its reply may be what was lost, and a
+write could then run twice. That query returns its error, and your code decides: see
+[Transient vs permanent errors](#transient-vs-permanent-errors).
+
+`retryTimeout` on the connector entry changes the limit, in milliseconds:
+
+| `retryTimeout` | Connection refused | Connection that gets no answer |
+|---|---|---|
+| not set | tried again for up to 2 seconds | left to `connectionTimeout` (2 seconds by default) |
+| `1000` | tried again for up to 1 second | the query stops waiting after 1 second |
+| `0` | the query fails at once | left to `connectionTimeout` (2 seconds by default) |
+
+- The time a query waits for a busy pool does not count.
+- When the pool is full and the server gives no answer, a query that was already waiting its turn
+  can take up to twice the limit.
+- The log gets one warning per outage, and one line when the server can be reached again.
+- A pool that stays busy longer than `connectionTimeout` is not an outage: that query fails as before,
+  with `timeout exceeded when trying to connect`.
 
 ---
 
@@ -289,7 +315,10 @@ permanent. PostgreSQL conditions classify from ANSI SQLSTATE classes — a
 serialization failure under concurrent transactions surfaces as
 `postgres:serialization-failure`, a deadlock as `postgres:deadlock`, and any
 connection failure in SQLSTATE class `08` as `postgres:connection-exception` —
-each a positive signal that a retry after backoff can succeed. The classifier
+each a positive signal that a retry after backoff can succeed. The connection
+errors that `pg` reports without any code are recognized too: a connection lost
+while a query runs is `postgres:connection-terminated`, one that could not be
+opened in time `postgres:connection-timeout`. The classifier
 is deliberately conservative: anything unrecognized
 is reported permanent. See
 [Transient vs permanent errors](/guides/models#transient-vs-permanent-errors)

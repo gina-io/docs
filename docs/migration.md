@@ -65,6 +65,24 @@ default. MongoDB, whose driver retries by itself, gets the same limit and no ext
 
 **What to do:** restart the bundles after upgrading. Nothing to change in the configuration.
 
+### Added — a MySQL or PostgreSQL query waits out a short outage (bundle restart)
+
+A query that needed a new connection while its server was down failed at once, although nothing had
+been sent. The pool now tries to open the connection again for up to 2 seconds, then sends the
+statement. A statement that was already sent is never sent again, because a write could run twice.
+
+- **A query during a longer outage now takes 2 seconds to fail**, not a few milliseconds. Set
+  `retryTimeout` on the connector entry to change the limit, in milliseconds; `0` restores the
+  previous behaviour.
+- **When `retryTimeout` is set, it also limits the wait for a connection that gets no answer.** When
+  it is not, that wait is left to the driver, as before.
+- The connection errors that `pg` reports without a code, such as
+  `Connection terminated unexpectedly`, now carry `isTransient: true`. If your bundles render
+  transient errors as `503`, these errors now get a `503` too.
+
+**What to do:** restart the bundles after upgrading. Look at any code that retries these queries by
+itself: the two limits add up.
+
 ---
 
 ## 0.7.15 → 0.7.16
