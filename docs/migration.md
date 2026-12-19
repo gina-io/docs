@@ -158,6 +158,55 @@ file twice. Gina now passes on the first answer only.
 **What to do:** restart the bundles after upgrading. A guard that your code has against a second
 answer can go. Code that calls `pool.execute()` on the driver's pool by itself still gets both answers.
 
+### Fixed — `GINA_LOG_FORMAT` reaches a bundle started through the daemon (daemon and bundle restart)
+
+`GINA_LOG_FORMAT=json` had no effect on a bundle started with `gina bundle:start`: the bundle's
+logger had chosen its format before the bundle received the daemon's variables. Set on `gina start`,
+it now reaches every bundle that daemon starts, and `gina bundle:start` reads the start of a bundle
+that logs JSON. `GINA_LOG_STDOUT` is unchanged there.
+
+**What to check:** nothing, unless the daemon's environment already holds `GINA_LOG_FORMAT`. Its
+bundles' [log files](/guides/logging#file-transport-experimental) and the boot lines that `gina bundle:start`
+prints change format then, and JSON log lines carry `requestId` and `durationMs`. See
+[Where to set it under the daemon](/guides/logging#where-to-set-it-under-the-daemon).
+
+### Fixed — a container's own variables reach `getEnvVar()` under `gina-container` (restart the container)
+
+Under `gina-container`, `getEnvVar()` found only the variables the launcher sets itself. Every other
+`GINA_*`, `VENDOR_*` or `USER_*` variable of the container read as undefined, while the daemon
+passes the ones of its own environment on. They are found now. The launcher's own values keep their
+place, and nothing is added to the bundle's command line.
+
+**What to check:** a variable that your container already sets and that had no effect takes effect:
+`GINA_CULTURE` becomes the default culture of a bundle whose `settings.json` names none.
+
+### Fixed — a numbered event of an entity no longer throws (bundle restart)
+
+An entity method that emitted a numbered variant of its trigger, `user#insert1` then `user#insert2`
+from a loop, threw `apply is not a function` at that line, an uncaught exception when the loop ran in
+a callback. Such an event is now an ordinary one: it reaches the listeners you put on it
+(`user.on('user#insert1', fn)`). It never answers the caller: only the trigger itself,
+`user#insert`, does.
+
+**What to check:** nothing.
+
+### Fixed — a very large `readyTimeout` on a Couchbase entry no longer ends the boot at once (bundle restart)
+
+Above 2147483647 ms (24.8 days; `Infinity` in code), the value was too large for a Node.js timer,
+which then fires after 1 ms: the bundle stopped at boot, saying that Couchbase did not become ready
+in time. The value is capped there now, as it is for the other connectors.
+
+**What to check:** nothing.
+
+### Fixed — the settings template no longer holds an `engine.io` block that did nothing (bundle restart)
+
+The settings every bundle starts from held `"engine.io": { "port": 4102 }`. Nothing in gina read it.
+WebSocket push is set up with the [`ioServer`](/reference/settings#websocket-push--ioserver) block,
+and engine.io runs on the bundle's own port, so port 4102 is an ordinary reserved port again.
+
+**What to check:** nothing, unless your own code reads `settings["engine.io"]`: define that block in
+the bundle's `settings.json` then.
+
 ---
 
 ## 0.7.15 → 0.7.16

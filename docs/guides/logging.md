@@ -360,9 +360,10 @@ aggregation (Loki, Datadog, CloudWatch, Fluentd) you can opt into **one
 machine-parseable JSON object per line** by setting an environment variable on the
 bundle process:
 
-- **`GINA_LOG_FORMAT=json`** — emit JSON instead of the coloured text. Works in any
-  environment. The default is `text`, so interactive output is unchanged unless you
-  opt in.
+- **`GINA_LOG_FORMAT=json`** — emit JSON instead of the coloured text. The default is
+  `text`, so interactive output is unchanged unless you opt in. For a bundle started
+  through the framework daemon, set it where the
+  [daemon starts](#where-to-set-it-under-the-daemon).
 - **`GINA_LOG_STDOUT=true`** — the container preset: implies JSON output **and**
   skips the MQ transport (there is no MQ listener inside a container). `gina-container`
   applies it itself when the variable is unset (0.6.30). See
@@ -386,6 +387,25 @@ Resolution precedence is `GINA_LOG_FORMAT` → `GINA_LOG_STDOUT` (back-compat al
 → `text` (default). Both the level methods (`self.info`, `self.debug`, …) and plain
 `console.log` honour the mode, so the stream stays uniformly parseable.
 
+### Where to set it under the daemon
+
+A bundle started with `gina bundle:start` gets its variables from the process that
+**started the daemon**, not from the command. Set the variable on `gina start`, and every
+bundle that daemon starts logs JSON:
+
+```bash
+GINA_LOG_FORMAT=json gina start
+gina bundle:start api @myproject
+```
+
+Set on a later `gina bundle:start`, with the daemon already running, it does not reach the
+bundle: restart the daemon with it. Before 0.7.17 the variable had no effect on a bundle
+started through the daemon, wherever it was set.
+
+Once the bundle has started, the daemon no longer reads its stdout, so what this changes
+there is the [log files](#file-transport-experimental) and the boot lines that `gina bundle:start` prints.
+`gina tail` chooses its own format, from the variable on its own process.
+
 ### Containers that run a framework daemon
 
 When a container starts a daemon and keeps itself alive with the relay —
@@ -406,9 +426,10 @@ line has to the collector, and it must stay on. Three consequences:
   `gina tail` connects after the bundle has started, so it never receives what the
   bundle logged while it booted. From 0.7.1 `gina bundle:start` prints those lines
   (`warn`, `warning`, `error`, `err`, `crit`, `alert`) before its `started` line,
-  and its output reaches `kubectl logs` like the tail's. They are text as the bundle
-  rendered them, even when the tail renders JSON. A tail already connected when the
-  bundle starts receives them too, so each appears twice.
+  and its output reaches `kubectl logs` like the tail's. They keep the bundle's own
+  format: text, or JSON when the daemon was started with `GINA_LOG_FORMAT=json`
+  (0.7.17). A tail already connected when the bundle starts receives them too, so each
+  appears twice.
 
 ### Per-request `requestId` and `durationMs`
 
