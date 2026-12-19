@@ -97,6 +97,16 @@ in milliseconds, to end the wait: the query fails with a transient error and its
 [MySQL](/data/mysql-orm#when-an-answer-never-comes) or
 [PostgreSQL](/data/postgresql-orm#when-an-answer-never-comes).
 
+### Fixed — a lost MySQL connection no longer answers an entity method twice (bundle restart)
+
+When a MySQL connection was lost while the server prepared a statement, an entity method called with a
+callback ran it twice, with the same error. `mysql2` prepares a statement before it executes it, and
+it answers both steps. A method used as a promise was settled once, but its error message named the SQL
+file twice. Gina now passes on the first answer only.
+
+**What to do:** restart the bundles after upgrading. A guard that your code has against a second
+answer can go. Code that calls `pool.execute()` on the driver's pool by itself still gets both answers.
+
 ---
 
 ## 0.7.15 → 0.7.16
