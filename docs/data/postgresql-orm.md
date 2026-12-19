@@ -117,13 +117,33 @@ flowchart TD
 | `password` | `""` | Supports `${secret:KEY}` substitution |
 | `connectionLimit` | `10` | Maximum pool size (`pg.Pool` `max`) |
 | `idleTimeout` | `30000` | Milliseconds before an idle connection is closed (`idleTimeoutMillis`) |
-| `connectionTimeout` | `2000` | Milliseconds to wait for a connection before timing out (`connectionTimeoutMillis`) |
+| `connectionTimeout` | `2000` | Milliseconds to wait for a connection before timing out (`connectionTimeoutMillis`). It limits one attempt; `readyTimeout` limits all of them at boot |
 | `ssl` | (none) | SSL options passed directly to `pg` |
+| `readyTimeout` | `50000` | How long, in milliseconds, the bundle keeps trying to connect at boot while the server is not up yet. See [When the server is not up yet](#when-the-server-is-not-up-yet) |
 
 The entry key (`"mydb"` above) is the model name you pass to `getModel()` in
 controllers. See the
 [connectors.json reference](/reference/connectors#postgresql) for the TLS
 example and full field semantics.
+
+### When the server is not up yet
+
+A bundle often starts before its database: after a host restart, or in a compose file. At boot,
+Gina tries the connection again until the server answers, with pauses that grow from 0.5 to
+5 seconds and one warning in the log per failed attempt. When `readyTimeout` is spent, it logs the
+last error and the bundle exits.
+
+A failure that another attempt cannot fix is reported at once: a refused password, an unknown database.
+
+Two limits to know:
+
+- A wrong `host` or `port` looks the same as a server that is not up yet, so it is reported only
+  when `readyTimeout` is spent. Lower it to fail faster.
+- `gina bundle:start` ends a bundle that is not ready after about 64 seconds, so a `readyTimeout`
+  at or above that has no effect there.
+
+This covers the boot only. A query that fails later, during an outage, still returns its error to
+your code: see [Transient vs permanent errors](#transient-vs-permanent-errors).
 
 ---
 

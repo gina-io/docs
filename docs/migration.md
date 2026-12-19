@@ -46,6 +46,25 @@ What `decompress()` does differently:
 directory after an « unsafe entry path » error has nothing to clean any more; an error met while an
 entry is read or written can still leave the earlier ones in place.
 
+### Fixed — a database that is not up yet no longer ends the boot (bundle restart)
+
+The MySQL, PostgreSQL and ScyllaDB connectors dialled their server once at boot, and any failure
+made the bundle exit. A bundle started a few seconds before its database, after a host restart or
+in a compose file, was gone by the time the database answered.
+
+The connection is now tried again at boot, with pauses of 0.5 to 5 seconds and one warning in the
+log per failed attempt, until the server answers or `readyTimeout` is spent. `readyTimeout` is the
+field Couchbase entries already have: milliseconds, per entry in `connectors.json`, 50 seconds by
+default. MongoDB, whose driver retries by itself, gets the same limit and no extra attempt.
+
+- **A refused password or an unknown database is still reported at once.**
+- **A wrong host or port is now reported after 50 seconds**, not at once: it looks the same as a
+  server that is not up yet. Set a lower `readyTimeout` on the entry to fail faster, for example
+  where a supervisor restarts the bundle.
+- The error now keeps the one the driver reported as its `cause`.
+
+**What to do:** restart the bundles after upgrading. Nothing to change in the configuration.
+
 ---
 
 ## 0.7.15 → 0.7.16
