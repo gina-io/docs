@@ -67,6 +67,36 @@ triggers, the older `data-gina-popin-name` ones, and the links inside a popin.
 fragment without your layout. Where that matters, use a `<button>` as the trigger, which has nothing to
 open in a tab, or let the route render its layout for a normal page load.
 
+### Fixed — `gina.popin.on()` hears every popin, and a preloaded open fires `loaded` (re-bake)
+
+`gina.popin.on('<event>', handler)` now receives `open`, `loaded`, `close`, `success`, `error` and
+`destroy` from every popin; only `ready` ever reached it. `loaded` also fires when the content came from
+the hover or focus preload, on a popin's own `on()` too.
+
+**What to check:** handlers you registered this way and that never ran now run. Remove the ones you
+replaced with another mechanism. See [the `gina.popin` API](/guides/popin#the-ginapopin-api).
+
+### Fixed — an element with its own `id` works in popin content (re-bake)
+
+A `gina-popin-close` element with an `id` closed the popin on its first open only, and a link with an
+`id` closed the popin and loaded nothing. Both now behave as they do without an `id`.
+
+**What to check:** a link with an `id` that you used to close a popin: give it the `gina-popin-close`
+class.
+
+### Fixed — in dev mode, Back can restore a page from the browser's cache (re-bake)
+
+The Inspector bar kept a message channel open on every dev page, which made the browser drop the page it
+keeps for Back and load it anew. The bar now closes the channel when the page is left. Nothing to change;
+pages outside dev mode do not carry the bar.
+
+### Fixed — a watched file stays watched when a save replaces it (bundle restart)
+
+Many editors save by renaming a new file over the old one. After one such save, a
+[`watchers.json`](/reference/watchers) entry heard nothing more until the next start, and in dev mode a
+bundle controller saved that way did not reload on macOS. Both now work; one save can call a listener
+more than once.
+
 ### Fixed — a database that is not up yet no longer ends the boot (bundle restart)
 
 The MySQL, PostgreSQL and ScyllaDB connectors dialled their server once at boot, and any failure

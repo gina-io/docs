@@ -354,7 +354,7 @@ held nothing else, the dialog keeps its own content rather than being blanked.
 
 ### Links inside popins
 
-A link in the content (an `<a href>` with no `id`, no `#` in its URL, no `target` and
+A link in the content (an `<a href>` with no `#` in its URL, no `target` and
 no `download`) loads its page into the same popin instead of navigating the page,
 when its URL is on the page's site: the page's own origin, or another origin with the
 same root domain (`app.example.com` and `api.example.com` are one site). A link to
@@ -415,6 +415,10 @@ reopen it.
 
 *Fixed in 0.7.6:* a click on an element inside a link with a `target` (an icon, or a
 `<span>` label) loaded the link's page into the popin instead of opening that window.
+
+*Fixed in 0.7.17:* a link with an `id` of its own closed the popin and loaded nothing, and a
+`gina-popin-close` element with an `id` closed it on the first open only. An `id` changes nothing
+now: to close a popin, use the `gina-popin-close` class.
 
 *Fixed in 0.7.7:* a link carrying `disabled` when the content loaded was followed by
 the browser, in the page or in its `target` window, even once the attribute was
@@ -619,7 +623,9 @@ by name when you know which one you mean, and `getPopinContaining(el)` when what
 you know is an element inside it — that is how the validator decides where a
 form's HTML answer goes (see [Reacting to the result](/guides/forms-and-validation#html-answers-and-popins)).
 
-**Events**, observable with `gina.popin.on('<event>', handler)`:
+**Events**, observable with `gina.popin.on('<event>', handler)`. `ready` is the popin manager's own;
+each of the others is heard from every popin, those registered later included. The handler receives
+the event, then the payload:
 
 | Event | Payload |
 |---|---|
@@ -630,6 +636,18 @@ form's HTML answer goes (see [Reacting to the result](/guides/forms-and-validati
 | `success` | the parsed JSON body — a JSON answer that neither redirects nor reloads |
 | `error` | `{ status, error }` — `{ status: 408, error: 'Request Timeout' }` when the [load limit](#a-load-that-never-answers) stopped the load |
 | `destroy` | `{ name, id }` |
+
+```js
+gina.popin.on('open', function (event, $popin) {
+    console.log($popin.name + ' is open');
+});
+```
+
+To listen to one popin only, use its own `on()`: `gina.popin.getPopinByName('details').on('close', handler)`.
+Register it before that popin's first open: a `loaded` handler given later can miss events.
+
+*Fixed in 0.7.17:* `gina.popin.on()` received `ready` only, and an open whose content came from the
+[preload](#preloading) fired no `loaded`. Handlers that never ran before now run.
 
 *Fixed in 0.7.15:* a `loaded` handler registered on a popin before its first `data-gina-dialog`
 open kept that open from showing anything. Each later open by such a trigger applied the content
