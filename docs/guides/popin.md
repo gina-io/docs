@@ -58,8 +58,14 @@ are `data-gina-dialog` and `data-gina-dialog-src`. See
 ```
 
 The `href` is a real URL, so the link keeps working without JavaScript, in a new
-tab, and for crawlers — Gina intercepts the plain left-click only. Close controls
-are any element carrying the `gina-popin-close` class.
+tab, and for crawlers — Gina intercepts the plain left-click only. With
+<kbd>Cmd</kbd>/<kbd>Ctrl</kbd>, <kbd>Shift</kbd> or <kbd>Alt</kbd> held, the click is the
+browser's: it opens a tab or a window, or downloads the link. A trigger with nothing to
+open there, a `<button>` or an `<a href="#">`, opens its dialog whatever key is held. Close
+controls are any element carrying the `gina-popin-close` class.
+
+*Fixed in 0.7.17:* such a click opened the dialog, or loaded a link of the popin's content
+into it, and the browser opened nothing. The fix reaches a page when its bundle is rebuilt.
 
 **No bundle code is required.** The declarative `data-gina-dialog` API boots
 itself once the framework has loaded.
@@ -353,7 +359,10 @@ no `download`) loads its page into the same popin instead of navigating the page
 when its URL is on the page's site: the page's own origin, or another origin with the
 same root domain (`app.example.com` and `api.example.com` are one site). A link to
 another site is left to the browser, which follows it as it would outside a popin;
-give it a `target` to open it in another window. An
+give it a `target` to open it in another window. A click
+with <kbd>Cmd</kbd>/<kbd>Ctrl</kbd>, <kbd>Shift</kbd> or <kbd>Alt</kbd> held is the browser's as well (since
+0.7.17), as a middle click is: it opens the link's URL on its own, so a route that renders a fragment shows
+there without your layout. An
 `<a>` carrying `data-gina-dialog` or `data-gina-dialog-src` is a trigger rather than a link: its
 click opens its dialog, as a `<button>` trigger does (one carrying only `data-gina-dialog-preload`
 stays a link). A link with a `target`, a link with `download` and a link whose URL

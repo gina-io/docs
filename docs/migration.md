@@ -46,6 +46,27 @@ What `decompress()` does differently:
 directory after an « unsafe entry path » error has nothing to clean any more; an error met while an
 entry is read or written can still leave the earlier ones in place.
 
+### Added — a time limit for `data-gina-link` requests (re-bake)
+
+A link request that never ended kept its link busy for good, with no event. A limit, in
+milliseconds, can now be set for every link of a handler, `new LinkHandler({ timeout: 15000 })`, and
+for one link, `data-gina-link-timeout="60000"`, which wins. At the limit the request stops, `error`
+fires with `{ status: 408, error: 'Request Timeout' }` and the link is released.
+
+There is no limit unless you set one, so nothing changes for existing pages. The limit covers the
+download of the answer: give links to large files a longer one. See
+[Forms and Validation — a link request that never answers](/guides/forms-and-validation#a-link-request-that-never-answers).
+
+### Fixed — Cmd/Ctrl, Shift and Alt clicks on popin links are left to the browser (re-bake)
+
+Such a click opened the dialog, or loaded a link of the popin's content into it. The browser now opens
+its tab or window, or downloads the link, as a middle click already did. This covers `data-gina-dialog`
+triggers, the older `data-gina-popin-name` ones, and the links inside a popin.
+
+**What to check:** a link to a route that renders a fragment for a popin opens, in its own tab, as that
+fragment without your layout. Where that matters, use a `<button>` as the trigger, which has nothing to
+open in a tab, or let the route render its layout for a normal page load.
+
 ### Fixed — a database that is not up yet no longer ends the boot (bundle restart)
 
 The MySQL, PostgreSQL and ScyllaDB connectors dialled their server once at boot, and any failure
