@@ -817,18 +817,22 @@ myapp.start();
 
 Couchbase documents carry their TTL in document metadata. Every `set()` writes
 the session with the resolved TTL, and the server reaps the document
-server-side once it elapses. `touch()` rewrites with the same body + fresh TTL,
-and re-stamps `lastModified` on every call. That stamp is the origin the
+server-side once it elapses. `touch()` reads the document and writes it back with a
+fresh TTL, and re-stamps `lastModified` on every call. That stamp is the origin the
 client-side session countdown measures from, so it has to track each expiry
 extension — throttling it would freeze the countdown's starting point while the
 document itself kept being extended.
 
 | Express-session method | Couchbase operation |
 |---|---|
-| `set(sid, sess, fn)` | `collection.upsert("<prefix><sid>", JSON.stringify(sess), { expiry: ttl })` |
-| `touch(sid, sess, fn)` | Same as `set` — rewrites the body, refreshes `expiry`, re-stamps `lastModified` |
+| `set(sid, sess, fn)` | `collection.upsert("<prefix><sid>", JSON.stringify(sess), { expiry: ttl })` for a new session, `collection.replace(…)` for one the store loaded |
+| `touch(sid, sess, fn)` | `collection.get(…)`, then `collection.replace(…, { expiry: ttl, cas })` with the request's cookie and a fresh `lastModified` |
 | `get(sid, fn)` | `collection.get("<prefix><sid>")` (returns parsed session or `null` on key-not-found) |
 | `destroy(sid, fn)` | `collection.remove("<prefix><sid>")` |
+
+A session the store loaded never creates its document again: when the document was removed
+while the request ran, the write is skipped, without an error. See
+[what a store writes](/guides/sessions#what-a-store-writes).
 
 The operations run on the bucket's default collection — the store calls
 `db.defaultCollection()` on the bucket you pass in.

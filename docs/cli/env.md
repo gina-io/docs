@@ -51,7 +51,9 @@ list as they were.
 Without `@<project>`, the environment is registered for every project, but no bundle
 gets ports for it yet. Run `gina env:add <env> @<project>` for each project whose
 bundles should run in it: its bundles get their ports, and the ports of the other
-environments do not change.
+environments do not change. Until then, `gina bundle:start` does not start a bundle of that
+project in that environment: it says that the bundle has no port there and names
+`gina env:add <env> @<project>`. *Fixed in 0.7.17:* it failed on a TypeError.
 
 An environment applies to every bundle of a project. An environment name is made of
 letters, digits, `_`, `.` and `-`, and starts with a lowercase letter, a digit, `_` or

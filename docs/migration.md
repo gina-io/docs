@@ -46,6 +46,32 @@ What `decompress()` does differently:
 directory after an « unsafe entry path » error has nothing to clean any more; an error met while an
 entry is read or written can still leave the earlier ones in place.
 
+### Security — a session removed by a logout is not created again (bundle restart)
+
+A request still running when the user logged out wrote its copy of the session back when it ended, and the
+old session id was valid again until it expired. The same happened when a login changed the session id. With
+Couchbase and ScyllaDB any such request did it; with MongoDB, Redis and SQLite, one that had changed its session.
+
+A session the store loaded now only replaces its record. On Couchbase, ScyllaDB and MongoDB, a request that
+changed nothing no longer overwrites what another request saved either; it costs them one more read. See
+[what a store writes](/guides/sessions#what-a-store-writes).
+
+**What to check:** nothing with the stores gina ships. If you wrote your own session store, apply the same rules.
+
+### Security — gina requires `ws` 8.23.4 or later (reinstall, bundle restart)
+
+gina's two package manifests allowed `ws` from 8.23.0. Two advisories published by the `ws` authors cover
+the versions before 8.23.4:
+[GHSA-rx28-c24h-x234](https://github.com/advisories/GHSA-rx28-c24h-x234) (fixed in 8.23.2: an unfinished
+fragmented message kept large buffers in memory) and
+[GHSA-8862-65x6-997w](https://github.com/advisories/GHSA-8862-65x6-997w) (fixed in 8.23.4: decompression
+went on past the size limit, only with `perMessageDeflate`, which gina never turns on). A bundle with
+`ioServer` hands gina's own `ws` to engine.io, so any client that can open its socket reaches it. gina's
+own HTTP/2 WebSocket parser copies each fragment and stops at 100 per message, so it was not affected.
+
+**What to do:** a fresh install already gets 8.23.4. Reinstall gina so that its own `ws` moves, then restart
+the bundles.
+
 ### Added — a time limit for `data-gina-link` requests (re-bake)
 
 A link request that never ended kept its link busy for good, with no event. A limit, in
@@ -96,6 +122,31 @@ Many editors save by renaming a new file over the old one. After one such save, 
 [`watchers.json`](/reference/watchers) entry heard nothing more until the next start, and in dev mode a
 bundle controller saved that way did not reload on macOS. Both now work; one save can call a listener
 more than once.
+
+### Fixed — with Redis and SQLite, a cookie lifetime changed alone is kept (bundle restart)
+
+A request that changed only the session cookie's lifetime, for example `req.session.cookie.maxAge = …` and
+nothing else, lost it with these two stores: the next request had the previous lifetime. The stored record
+now takes the request's cookie. The other stores gina ships keep it too. See
+[what a store writes](/guides/sessions#what-a-store-writes).
+
+**What to do:** restart the bundles after upgrading.
+
+### Fixed — `bundle:start` says what to run when a bundle has no port in the environment (nothing to restart)
+
+After `gina env:add <env>` without `@<project>`, which gives no bundle a port, starting a bundle of that
+project in that environment failed on a TypeError. It now says that the bundle has no port there and names
+`gina env:add <env> @<project>`. A start of several bundles lists that bundle among those that could not start.
+
+**What to do:** nothing; run the command it names.
+
+### Fixed — the Couchbase v4 connector prints no deprecation with SDK 4.8 (bundle restart)
+
+With Couchbase SDK 4.8 or later, every boot printed `[CBJS_DEP_CALLBACK] DeprecationWarning: Node-style
+callbacks are deprecated…`, from the connector's own connection call. The connector now uses the SDK's
+promise there; it connects the same way and reports the same errors.
+
+**What to do:** restart the bundles after upgrading.
 
 ### Fixed — a database that is not up yet no longer ends the boot (bundle restart)
 

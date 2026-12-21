@@ -730,6 +730,27 @@ handle either way:
   Passport's own (the framework shim never installs); record destruction
   comes from Passport's `regenerate()` flow.
 
+### What a store writes
+
+A request keeps the session it loaded until it ends, and the store writes it then. Another request
+can have logged the user out, or changed the session, in the meantime. The stores gina ships follow
+two rules:
+
+- **A session the store loaded only replaces its record.** If the record was removed while the request
+  ran, by a logout or by a login that changed the session id, the write is skipped, without an error. Only
+  a new session creates a record.
+- **A request that changed nothing extends the record as it is**, so it keeps what another request saved.
+  The record takes the request's cookie, so a cookie lifetime that the request changed alone
+  (`req.session.cookie.maxAge = …` and nothing else) is kept.
+
+Two requests that both change the session still end with the copy of the last one.
+
+*Fixed in 0.7.17:* the record was created again, and the old session id was valid until it expired: with
+Couchbase and ScyllaDB after any request, with MongoDB, Redis and SQLite after one that changed its session.
+A request that changed nothing also overwrote what another one had saved, except with Redis and SQLite. With
+Redis and SQLite, a cookie lifetime changed alone was lost: the next request had the previous one. A store you
+write yourself needs the same two rules.
+
 :::tip Session user vs req.user
 Gina stores the authenticated user at `req.session.user`, not `req.user`.
 Middleware that references `req.user` (Passport.js, etc.) will need a small
