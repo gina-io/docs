@@ -58,6 +58,21 @@ changed nothing no longer overwrites what another request saved either; it costs
 
 **What to check:** nothing with the stores gina ships. If you wrote your own session store, apply the same rules.
 
+### Security — a refused upload no longer stalls its HTTP/1.1 connection (bundle restart)
+
+Over HTTP/1.1, the rest of a refused upload stayed unread on a kept-alive connection. From about 128 KB of
+it, the next request sent on that connection waited about six seconds, then failed. Behind a proxy that shares
+its connections to the bundle between clients, that request can be another client's. The `431` past
+`upload.maxFieldsSize` and the `413` past `server.maxBodySize` could close the connection at once instead, so a
+client still sending could lose the answer.
+
+Gina now answers, then reads and drops the rest of the body, for two seconds or 8 MB at most
+(`upload.maxFieldsSize` when that is larger, for an upload). HTTP/2 is unchanged. On Bun the limits apply from
+Bun 1.4.3, to a kept-alive connection. See [Staged file lifecycle](/guides/file-uploads#staged-file-lifecycle).
+
+**What to check:** restart each bundle after upgrading. A proxy setting added to work around the stall
+(`Connection: close` towards the bundle, for instance) is no longer needed.
+
 ### Security — gina requires `ws` 8.23.4 or later (reinstall, bundle restart)
 
 gina's two package manifests allowed `ws` from 8.23.0. Two advisories published by the `ws` authors cover

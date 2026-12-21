@@ -108,15 +108,23 @@ name), and reports back.
 
 A multipart request that does not complete (its parse fails, its client goes
 away, or it passes `maxFieldsSize`) removes the parts it staged at once, the
-finished ones included, and its action does not run. Over HTTP/2, so does a
-request that Gina refuses while it parses the body (new in 0.7.9): one carrying
+finished ones included, and its action does not run. So does a request that
+Gina refuses while it parses the body (new in 0.7.9): one carrying
 too many files or text fields, a text field past `maxTextFieldSize`, a file for
 an upload group that is not configured, or one its group refuses (a disallowed
 extension, a second file in a single-file group), or one that meets a server
 error during the parse (an upload directory that cannot be created, a write
-error, a failure in Gina's own multipart code). Its stream is then closed once
-the answer has gone out; see
+error, a failure in Gina's own multipart code). Over HTTP/2, its stream is then
+closed once the answer has gone out; see
 [HTTP/2 security hardening](/guides/http2-native#http2-security-hardening).
+
+*Since 0.7.17*, over HTTP/1.1, Gina answers such a request, then reads and drops
+the rest of its body: nothing is stored, and the connection serves its next
+request as soon as that body ends. If it has not ended two seconds after the
+answer, or once more than 8 MB has been dropped (`maxFieldsSize` when that is
+larger), Gina closes the connection. On Bun these limits apply from Bun 1.4.3, to
+a kept-alive connection.
+
 A staged part of a request
 that does complete (a server-generated `.part` file in the landing directory) has
 exactly **two** reclaim paths: the move performed when `self.store()` publishes
@@ -236,7 +244,7 @@ Upload behaviour is configured in your bundle's `settings.json`, under the
 |---|---|
 | `tmpPath` | Directory each uploaded file streams to. The default resolves to `<project>/tmp`; a per-group `path` overrides it. A configured directory is created automatically if it does not exist. |
 | `uploadDir` | Alternative global landing directory. When both are set, `uploadDir` wins over `tmpPath`. |
-| `maxFieldsSize` | Maximum size of the **whole request**. Accepts a unit suffix — `B`, `KB`, `MB`, `GB` (a bare number is read as MB, e.g. `"2MB"`). A request whose `content-length` is larger is rejected with **HTTP 431** before any file is read. One that sends no `content-length` (a chunked or an HTTP/2 request) is rejected with **HTTP 431** once the bytes received pass it: the files it had staged are removed and the request is cut: on HTTP/1.1 the connection closes, so a client still writing may read the close instead of the answer. Over HTTP/2, the answer to a request rejected either way goes out whole, then the request's stream is closed with `RST_STREAM(NO_ERROR)` while the session keeps serving its other streams (new in 0.7.9). On Bun the rest of the request's body is discarded too, so a client that never reads the answer cannot make the bundle hold what it keeps sending (new in 0.7.9). |
+| `maxFieldsSize` | Maximum size of the **whole request**. Accepts a unit suffix — `B`, `KB`, `MB`, `GB` (a bare number is read as MB, e.g. `"2MB"`). A request whose `content-length` is larger is rejected with **HTTP 431** before any file is read. One that sends no `content-length` (a chunked or an HTTP/2 request) is rejected with **HTTP 431** once the bytes received pass it: the files it had staged are removed and the upload stops. Over HTTP/1.1, the rest of the body is then read and dropped, for a bounded time; see [Staged file lifecycle](#staged-file-lifecycle) (new in 0.7.17; the connection used to close at once, and a client still writing could read the close instead of the answer). Over HTTP/2, the answer to a request rejected either way goes out whole, then the request's stream is closed with `RST_STREAM(NO_ERROR)` while the session keeps serving its other streams (new in 0.7.9). On Bun the rest of the request's body is discarded too, so a client that never reads the answer cannot make the bundle hold what it keeps sending (new in 0.7.9). |
 | `maxFields` | Maximum number of files accepted in a single request. A request carrying more is rejected with **HTTP 400**. Set `0` (or omit) to disable the cap. |
 | `maxTextFields` | Maximum number of **text (non-file) fields** accepted in a multipart request. Defaults to `1000`; a request carrying more is rejected with **HTTP 400**. Set `0` to disable the cap. *New in 0.5.16.* |
 | `maxTextFieldSize` | Size cap for **each text field's value**. Same unit suffixes as `maxFieldsSize` (a bare number is read as MB); defaults to `"1MB"`. A field exceeding it is rejected with **HTTP 400**. Set `0` to disable the cap. *New in 0.5.16.* |
