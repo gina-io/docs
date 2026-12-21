@@ -357,8 +357,8 @@ gina framework:set --<flag>=<value>
 | `--host-v4` | IPv4 address the CLI **connects to** when reaching the framework socket (default `127.0.0.1`) |
 | `--bind-host` | Address the framework socket and MQ listener **bind to** (default `127.0.0.1`). Pass `0.0.0.0` to expose the control plane beyond this host (deliberate opt-in) |
 | `--hostname` | Hostname |
-| `--culture` | Default culture (e.g. `en_US`) |
-| `--timezone` | Default timezone (e.g. `America/New_York`) |
+| `--culture` | Default culture (e.g. `en_US`): the `GINA_CULTURE` of the bundles the daemon starts. A `GINA_CULTURE` set in the shell of `gina start` does not replace it |
+| `--timezone` | Default timezone (e.g. `America/New_York`): the `GINA_TIMEZONE` of the bundles the daemon starts. A `GINA_TIMEZONE` set in the shell of `gina start` does not replace it |
 | `--prefix` | Framework install prefix path |
 | `--global-mode` | Enable/disable global mode |
 
