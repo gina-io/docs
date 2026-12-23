@@ -308,6 +308,14 @@ and engine.io runs on the bundle's own port, so port 4102 is an ordinary reserve
 **What to check:** nothing, unless your own code reads `settings["engine.io"]`: define that block in
 the bundle's `settings.json` then.
 
+### Fixed — the settings template no longer says that `maxEntries: 0` removes the cache limit (nothing to restart)
+
+The comment on `server.cache.maxEntries` in the settings template that `gina project:add` copies said `0 = unlimited`.
+It never was: a value of `0` or less is ignored and the default of 1000 entries applies, as the
+[settings reference](/reference/settings#cache) says. The comment now says so; the behaviour is unchanged.
+
+**What to check:** nothing. A `maxEntries: 0` you set kept the 1000-entry limit, and still does.
+
 ---
 
 ## 0.7.15 → 0.7.16
