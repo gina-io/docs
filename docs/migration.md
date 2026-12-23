@@ -360,6 +360,16 @@ See [`framework:status`](/cli/cli-framework#frameworkstatus).
 **What to check:** a script that parses `gina framework:status` reads the bundle lines after the framework
 line (or after `Gina is not running`).
 
+### Added — `gina connector:audit` reports the known vulnerabilities of a project's connector drivers (nothing to restart)
+
+`gina connector:audit @<project>` runs `npm audit` in the project and keeps what reaches a driver declared in
+`connectors.json`: its own advisories and those of its dependencies. It exits 1 when one is at or above
+`--audit-level` (`high` by default), and whenever the audit could not run, so it can gate a CI step. It reads
+npm's audit only: a Bun, pnpm or Yarn project is told which command to run instead.
+See [`connector:audit`](/cli/cli-connector#connectoraudit).
+
+**What to check:** nothing changes until you run it.
+
 ---
 
 ## 0.7.15 → 0.7.16
