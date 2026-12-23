@@ -284,9 +284,10 @@ The detector walks the project root looking for a lockfile, in this order:
 | Order | Lockfile | Package manager | Install subcommand |
 |-------|----------|-----------------|--------------------|
 | 1 | `bun.lockb` | bun | `bun add <pkg>@<range>` |
-| 2 | `pnpm-lock.yaml` | pnpm | `pnpm add <pkg>@<range>` |
-| 3 | `yarn.lock` | yarn | `yarn add <pkg>@<range>` |
-| 4 | `package-lock.json` | npm | `npm install <pkg>@<range>` |
+| 2 | `bun.lock` *(since 0.7.17)* | bun | `bun add <pkg>@<range>` |
+| 3 | `pnpm-lock.yaml` | pnpm | `pnpm add <pkg>@<range>` |
+| 4 | `yarn.lock` | yarn | `yarn add <pkg>@<range>` |
+| 5 | `package-lock.json` | npm | `npm install <pkg>@<range>` |
 | — | *(no lockfile)* | npm (fallback) | `npm install <pkg>@<range>` |
 
 The first match wins. When no lockfile is present, npm is the fallback — the detector logs `(fallback — no lockfile found)` so it's visible in the output.

@@ -399,6 +399,15 @@ gets the query now. See [Keeping the query string](/guides/routing#keeping-the-q
 **What to check:** a route that relied on it. If the other site needs one of the values, send it from
 a controller action that redirects to a URL you build, with only that value.
 
+### Fixed — `gina connector:add --install` recognises `bun.lock`
+
+Current versions of Bun write the text lockfile `bun.lock`. `connector:add --install` knew the older
+`bun.lockb` only, so it ran `npm install` in such a project. It now runs `bun add`. See
+[`connector:add`](/cli/cli-connector#connectoradd).
+
+**What to check:** a `package-lock.json` that appeared in a Bun project after such a command. Delete it if
+the project does not use npm.
+
 ---
 
 ## 0.7.15 → 0.7.16
