@@ -380,6 +380,16 @@ See [`container:logs`](/cli/cli-container#containerlogs) and [`container:rm`](/c
 
 **What to check:** nothing changes until you run them.
 
+### Fixed — `gina image:run` no longer prints the text of a malformed env entry
+
+A malformed line of `--env-file`, or a malformed `--env-var`, was printed back in the error message. A value that
+spans lines, such as a private key, is refused on its second line, so that line of the secret could reach a
+terminal, a CI log or a GUI. The message now names the place (the line number of the file, or the position of the
+`--env-var`) and never the text. See [Environment values](/cli/cli-image#run-env).
+
+**What to check:** look for « invalid env entry » and « invalid env key » in the logs of earlier `image:run`
+commands. If a line of a secret is there, replace that secret.
+
 ---
 
 ## 0.7.15 → 0.7.16

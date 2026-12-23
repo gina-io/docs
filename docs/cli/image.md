@@ -348,6 +348,16 @@ gina image:run localhost/myproject/demo:prod --env-var=DB_PASSWORD=… --env-var
 
 `--env-var` is repeatable, and an inline value wins over the same key in `--env-file`.
 
+Each line of the file holds one `KEY=VALUE` pair, so a value that spans lines, such as a PEM private key, does not fit: encode it on one line (base64, for example) and decode it in the application. A malformed entry stops the command. The message names its place (a line number, or the position of the `--env-var`) and never its text, which may be a piece of a secret:
+
+```text
+line 4 of `./.env.prod`: invalid env entry, not shown because it may hold a secret — expected KEY=VALUE
+```
+
+:::note Up to 0.7.16
+The message printed the malformed line itself. Check a log that holds « invalid env entry » or « invalid env key » for a line of a secret.
+:::
+
 ### Output
 
 In text mode stdout carries the **container id alone** — the progress line goes to stderr — so the id is directly capturable:
