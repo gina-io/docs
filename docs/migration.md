@@ -338,6 +338,18 @@ does not take that path.
 
 **What to check:** nothing; restart each bundle after upgrading.
 
+### Fixed — a redirect route's `param.url` without a scheme gets one over HTTP/1.1 (bundle restart)
+
+A redirect route whose `param.url` is a host written without a scheme (`"url": "example.com/docs/"`) answered
+`Location: undefined://example.com/docs/` over HTTP/1.1: Node gives an HTTP/1.1 request no `req.scheme`. Such a
+target now gets the scheme the client used when the request came through a reverse proxy (`X-Forwarded-Proto`,
+then the proxy scheme), else the bundle's `server.scheme`. HTTP/2, where Node sets `req.scheme` from the request's
+`:scheme`, is unchanged, and so is an absolute `param.url`. See
+[Redirect routes](/guides/routing#redirect-routes).
+
+**What to check:** nothing; restart each bundle after upgrading. Write `param.url` as an absolute URL when its
+scheme must not follow the request's.
+
 ---
 
 ## 0.7.15 → 0.7.16

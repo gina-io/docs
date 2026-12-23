@@ -613,6 +613,12 @@ the webroot `/`, and when it is an absolute URL (`https://…` or `//…`). Ever
 its first character, so the `Location` was relative (`documentation/`) and the browser resolved it
 against the request URL.
 
+To send the caller to another origin, a redirect route sets `param.url` instead of `param.path`, written as an
+absolute URL (`"url": "https://example.com/docs/"`). A host written without a scheme (`"url": "example.com/docs/"`)
+gets the request's scheme: over HTTP/2 the request's own `:scheme`; over HTTP/1.1, behind a reverse proxy, the
+scheme the client used (`X-Forwarded-Proto`, then the proxy scheme), else the bundle's `server.scheme`. Up to
+0.7.16 it answered `Location: undefined://example.com/docs/` over HTTP/1.1.
+
 ### Redirecting to a route
 
 A redirect route can name its target route with `param.route` instead of a path:
