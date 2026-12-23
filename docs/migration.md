@@ -370,6 +370,16 @@ See [`connector:audit`](/cli/cli-connector#connectoraudit).
 
 **What to check:** nothing changes until you run it.
 
+### Added — `gina container:logs` and `gina container:rm` (nothing to restart)
+
+`gina container:logs <name|id>` prints the log of a container on the container host, running or exited:
+the last lines with `--tail=<n>`, live with `--follow`, as JSON frames with `--stream`.
+`gina container:rm <name|id>` removes a container, a running one only with `--force`. A container that
+failed at boot can now be read and removed without podman at hand.
+See [`container:logs`](/cli/cli-container#containerlogs) and [`container:rm`](/cli/cli-container#containerrm).
+
+**What to check:** nothing changes until you run them.
+
 ---
 
 ## 0.7.15 → 0.7.16
