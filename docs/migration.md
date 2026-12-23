@@ -287,6 +287,18 @@ in time. The value is capped there now, as it is for the other connectors.
 
 **What to check:** nothing.
 
+### Fixed — a plain-http bundle on the express engine starts without a certificate (bundle restart)
+
+The express engine read the bundle's TLS key and certificate at boot whatever its scheme, so a bundle serving
+plain `http` with no certificate on disk stopped with an `ENOENT` naming `private.key` (gina generates no
+certificate). It now reads them only for an `https` scheme, as the isaac engine does. An `https` bundle on
+express whose certificate cannot be read now stops with the same error as on isaac, the one the
+[troubleshooting guide](/guides/troubleshooting) quotes, followed by the `ENOENT` naming the file; it used to
+print the bare `ENOENT`.
+
+**What to check:** restart the bundles that run on express after upgrading. A certificate made only so that an
+`http` bundle could start is no longer needed.
+
 ### Fixed — the settings template no longer holds an `engine.io` block that did nothing (bundle restart)
 
 The settings every bundle starts from held `"engine.io": { "port": 4102 }`. Nothing in gina read it.
