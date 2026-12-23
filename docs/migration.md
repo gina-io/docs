@@ -329,6 +329,15 @@ HTTP/2 is unchanged. Affected: 0.4.0 and later for `/_gina/instrument`, 0.6.10 a
 
 **What to check:** nothing; restart each bundle after upgrading.
 
+### Fixed — loading a model already registered no longer throws (bundle restart)
+
+`loadAllModels()`, which builds the models of `connectors.json` at boot, threw
+`ReferenceError: connector is not defined` for an entry whose model was already registered for the bundle,
+and the boot did not go on. That entry is now counted under its own name. A boot that loads each model once
+does not take that path.
+
+**What to check:** nothing; restart each bundle after upgrading.
+
 ---
 
 ## 0.7.15 → 0.7.16
