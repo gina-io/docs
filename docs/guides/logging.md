@@ -824,7 +824,7 @@ Redaction is **on by default** and configured per bundle in `settings.json`:
 Two rule sources compose:
 
 - **`defaults`** — the built-in pattern set: JSON Web Tokens; URL userinfo passwords
-  (`https://user:PASSWORD@host` keeps the user); `Bearer` / `Basic` credentials;
+  (`https://user:PASSWORD@host` keeps the user; from 0.7.17 also `redis://:PASSWORD@host`); `Bearer` / `Basic` credentials;
   named credential query keys — `token`, `access_token`, `refresh_token`, `id_token`,
   `api_key`, `secret`, `client_secret`, `password`, `passwd`, `pwd`, `passcode`, `auth`,
   `authorization`, `signature`, `sig`, `otp`, `session_token`, and from 0.7.16 the
@@ -933,7 +933,10 @@ form lets you keep a capture group (`$1`) and pick the flags — `g` is always a
 otherwise only the first credential on a line would be masked. A pattern that does
 not compile, or that matches the empty string, **refuses the boot**: a rule dropped
 silently would be a leak. The backtracking behaviour of your own patterns is yours
-to check; every built-in rule is linear and costs about a microsecond per line.
+to check: try each one on a long run of a repeated short text, such as `a.a.a.`, as long
+as the longest URL your proxy accepts. Every built-in rule is linear from 0.7.17, and
+costs about a microsecond on an ordinary line; up to 0.7.16 the URL password rule was
+not (see the [migration notes](/migration)).
 
 To switch redaction off for a bundle, set `"enabled": false`; to keep only your own
 rules, set `"defaults": false`. When several bundles share one process, the effective

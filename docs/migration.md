@@ -73,6 +73,29 @@ Bun 1.4.3, to a kept-alive connection. See [Staged file lifecycle](/guides/file-
 **What to check:** restart each bundle after upgrading. A proxy setting added to work around the stall
 (`Connection: close` towards the bundle, for instance) is no longer needed.
 
+### Security — a long URL no longer holds a bundle up while it is logged (bundle restart)
+
+The built-in [log redaction](/guides/logging#redacting-credentials-from-logs) rule that masks the password of a
+URL took a time that grew with the square of the length on some texts, such as a long run of letters and dots.
+The access line logs the URL of each request, and a 404 logs it twice, so one request, with no account, could
+keep a bundle from answering anything else: about 35 ms for a 404 on an 8 KB URL, 140 ms at 16 KB, and about a
+second for one line at the 60 KB a direct HTTP/2 client can send. The rule now starts at `://` and reads each URL
+once: 0.2 ms at that size. 0.6.19 to 0.7.16 are affected when `log.redact` is on with its built-in rules, which
+is the default.
+
+The rule also masks two forms that were printed: a URL with a password and no user (`redis://:PASSWORD@host`),
+and a URL right after a digit, an underscore or an encoded character (`%2Fhttps://user:PASSWORD@host`).
+
+**What to check:** restart each bundle after upgrading. If you replaced the built-in rules with your own copy
+(`"defaults": false`), put this entry in your `patterns` in place of the old one:
+
+```json
+{ "name": "userinfo", "pattern": "(:\\/\\/[^\\/\\s:@]*:)[^\\/\\s@]+@", "flags": "gi", "replacement": "$1[REDACTED]@" }
+```
+
+Check your own `patterns` the same way: a pattern that can start at every character of a run,
+and reads the rest of the run from each one, takes the same time.
+
 ### Security — gina requires `ws` 8.23.4 or later (reinstall, bundle restart)
 
 gina's two package manifests allowed `ws` from 8.23.0. Two advisories published by the `ws` authors cover
