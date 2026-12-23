@@ -316,6 +316,19 @@ It never was: a value of `0` or less is ignored and the default of 1000 entries 
 
 **What to check:** nothing. A `maxEntries: 0` you set kept the 1000-entry limit, and still does.
 
+### Fixed — a control body past 4 KB keeps its `400` over HTTP/1.1 (bundle restart)
+
+`POST /_gina/maintenance` and `POST /_gina/instrument` accept a body of 4 KB at most, and answer `400` past it.
+Over HTTP/1.1 the connection was then closed with the rest of the body unread, so a client still sending it
+often read a reset instead of the `400`. Gina now reads and drops the rest after the answer, within the bounds
+given above for a refused upload. Only a caller the endpoint already admits could send such a body: an address
+in [`app.json` `admin.allowFrom`](/reference/app#admin) for the
+[maintenance toggle](/guides/maintenance-mode#flipping-it-at-runtime), the inspector key for the
+[instrumentation window](/guides/inspector#instrumentation-window--query--flow-capture-outside-dev-mode-inspectorinstrumentation).
+HTTP/2 is unchanged. Affected: 0.4.0 and later for `/_gina/instrument`, 0.6.10 and later for `/_gina/maintenance`.
+
+**What to check:** nothing; restart each bundle after upgrading.
+
 ---
 
 ## 0.7.15 → 0.7.16
