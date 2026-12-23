@@ -665,10 +665,11 @@ normalisation and should stay transparent to request state:
 `/documentation?from=search` then redirects to `/documentation/?from=search`. If the
 target already carries a query of its own, the incoming one is appended with `&`.
 
-Only a **local** target inherits the query. When the redirect points at an absolute
-`param.url` on another origin, the flag is ignored — forwarding the caller's
-parameters would disclose whatever they carried (a session token, an account id) to
-a third party.
+Only a **local** target inherits the query. When the redirect points at another
+origin, with an absolute `param.url` or `param.path`, or with a `param.path` that starts
+with `//`, the flag is ignored — forwarding the caller's parameters would disclose
+whatever they carried (a session token, an account id) to a third party. Up to 0.7.16,
+a `param.path` that starts with `//` still received the query.
 
 :::note
 The redirect that gina generates for a non-root [webroot](#webroot) sets

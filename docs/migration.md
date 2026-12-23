@@ -390,6 +390,15 @@ terminal, a CI log or a GUI. The message now names the place (the line number of
 **What to check:** look for « invalid env entry » and « invalid env key » in the logs of earlier `image:run`
 commands. If a line of a secret is there, replace that secret.
 
+### Fixed — `keep-params` no longer sends the query to a `//other-host` target
+
+A redirect route with `keep-params: true` and a `param.path` that starts with `//`, such as
+`//other.example/x`, appended the query of the request to that other host. Only a local target
+gets the query now. See [Keeping the query string](/guides/routing#keeping-the-query-string).
+
+**What to check:** a route that relied on it. If the other site needs one of the values, send it from
+a controller action that redirects to a URL you build, with only that value.
+
 ---
 
 ## 0.7.15 → 0.7.16
