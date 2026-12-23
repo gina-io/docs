@@ -350,6 +350,16 @@ then the proxy scheme), else the bundle's `server.scheme`. HTTP/2, where Node se
 **What to check:** nothing; restart each bundle after upgrading. Write `param.url` as an absolute URL when its
 scheme must not follow the request's.
 
+### Fixed — `gina --status` and `gina -t` run `framework:status`, which also lists the bundles running
+
+`gina help` lists `gina --status | -t`, but no alias mapped either flag: both answered
+`gina: 'framework:-t' is not a valid command.` and exited 1. They now run `framework:status`, which also
+prints « N bundle(s) running » and each `<bundle>@<project>` with its pid, whether the framework runs or not.
+See [`framework:status`](/cli/cli-framework#frameworkstatus).
+
+**What to check:** a script that parses `gina framework:status` reads the bundle lines after the framework
+line (or after `Gina is not running`).
+
 ---
 
 ## 0.7.15 → 0.7.16
