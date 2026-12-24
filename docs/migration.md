@@ -148,7 +148,7 @@ A `gina-popin-close` element with an `id` closed the popin on its first open onl
 **What to check:** a link with an `id` that you used to close a popin: give it the `gina-popin-close`
 class.
 
-### Fixed — in dev mode, Back can restore a page from the browser's cache (re-bake)
+### Fixed — in dev mode, the Inspector bar no longer keeps a page out of the back/forward cache (re-bake)
 
 The Inspector bar kept a message channel open on every dev page, which made the browser drop the page it
 keeps for Back and load it anew. The bar now closes the channel when the page is left. Nothing to change;
