@@ -58,6 +58,10 @@ changed nothing no longer overwrites what another request saved either; it costs
 
 **What to check:** nothing with the stores gina ships. If you wrote your own session store, apply the same rules.
 
+A security advisory,
+[GHSA-m7x9-g6vw-4h8j](https://github.com/gina-io/gina/security/advisories/GHSA-m7x9-g6vw-4h8j),
+accompanies this fix.
+
 ### Security — a refused upload no longer stalls its HTTP/1.1 connection (bundle restart)
 
 Over HTTP/1.1, the rest of a refused upload stayed unread on a kept-alive connection. From about 128 KB of
@@ -72,6 +76,10 @@ Bun 1.4.3, to a kept-alive connection. See [Staged file lifecycle](/guides/file-
 
 **What to check:** restart each bundle after upgrading. A proxy setting added to work around the stall
 (`Connection: close` towards the bundle, for instance) is no longer needed.
+
+A security advisory,
+[GHSA-q26f-mfp8-9rrq](https://github.com/gina-io/gina/security/advisories/GHSA-q26f-mfp8-9rrq),
+accompanies this fix.
 
 ### Security — a long URL no longer holds a bundle up while it is logged (bundle restart)
 
@@ -95,6 +103,10 @@ and a URL right after a digit, an underscore or an encoded character (`%2Fhttps:
 
 Check your own `patterns` the same way: a pattern that can start at every character of a run,
 and reads the rest of the run from each one, takes the same time.
+
+A security advisory,
+[GHSA-vm7p-cq9w-pv5r](https://github.com/gina-io/gina/security/advisories/GHSA-vm7p-cq9w-pv5r),
+accompanies this fix.
 
 ### Security — gina requires `ws` 8.23.4 or later (reinstall, bundle restart)
 
