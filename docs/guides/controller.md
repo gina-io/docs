@@ -1739,6 +1739,10 @@ gina scaffolds leaves that call commented out), and registers watchers for:
 | `${core}/controller/controller.render-swig.js` | `core` | Re-requires render delegate on next request |
 | `${bundle}/controllers/` (directory) | `action` | Re-requires the matched controller file on next request |
 
+A save that replaces the file, as many editors do, counts as a change (*fixed in 0.7.17*: a
+bundle controller saved that way did not reload on macOS, and gina's own files reloaded once per
+start).
+
 `require.cache` is evicted **only when a watched file has actually changed** — not on every
 request. This eliminates the per-request eviction overhead while keeping the instant-feedback
 DX. Without the watcher, dev mode evicts and re-requires the controller files on every

@@ -64,6 +64,15 @@ The `fs.watch` event type to listen for.
 | `"change"` | The file's content is modified (most common) |
 | `"rename"` | The file is moved or deleted |
 
+A file stays watched when a save **replaces** it, as many editors do (they write a new file,
+then rename it over the old one), and a `"change"` entry is told, since the file under that
+name has other content. If the file is away for a moment, it is looked for during 10 seconds.
+One save can call a listener more than once. *Fixed in 0.7.17:* one such save left the entry
+deaf until the next start, and on macOS a `"change"` entry missed that save too.
+
+A **directory** watched with `register()` (below) hears a replaced file as `"rename"` only: to hear
+both, register it twice, under two names, the second with `{ event: 'rename' }`.
+
 ### `persistent`
 
 **Type:** `boolean` · **Default:** `false`

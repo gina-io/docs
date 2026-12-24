@@ -120,6 +120,7 @@ Connection options:
 | `keyspace` | (required) | Falls back to `database` for parity with other connectors |
 | `credentials` | (none) | `{ username, password }` — wraps in `PlainTextAuthProvider` |
 | `ssl` | (none) | Object passed through to cassandra-driver as `sslOptions` |
+| `readyTimeout` | `50000` | How long, in milliseconds, the bundle keeps trying to connect at boot while the server is not up yet. See [When the server is not up yet](#when-the-server-is-not-up-yet) |
 
 You can also use `connector:add` to write the entry:
 
@@ -128,6 +129,25 @@ gina connector:add primary @myproject \
     --connector=scylladb \
     --driver-version='>=4.0.0'
 ```
+
+### When the server is not up yet
+
+A bundle often starts before its database: after a host restart, or in a compose file. At boot,
+Gina tries the connection again until a node answers, with pauses that grow from 0.5 to
+5 seconds and one warning in the log per failed attempt. When `readyTimeout` is spent, it logs the
+last error and the bundle exits.
+
+A failure that another attempt cannot fix is reported at once: a refused password, an unknown keyspace.
+
+Two limits to know:
+
+- A wrong `host` or `port` looks the same as a server that is not up yet, so it is reported only
+  when `readyTimeout` is spent. Lower it to fail faster.
+- `gina bundle:start` ends a bundle that is not ready after about 64 seconds, so a `readyTimeout`
+  at or above that has no effect there.
+
+This covers the boot only. A query that fails later, during an outage, still returns its error to
+your code.
 
 ---
 
@@ -319,16 +339,20 @@ and the `lib.SessionStore` factory shield bundles from version drift.
 
 | Express-session method | CQL statement |
 |---|---|
-| `set(sid, sess, fn)` | `INSERT INTO sessions (sid, sess) VALUES (?, ?) USING TTL <maxAge>` |
-| `touch(sid, sess, fn)` | `UPDATE sessions USING TTL <maxAge> SET sess = ? WHERE sid = ?` |
+| `set(sid, sess, fn)` | `INSERT INTO sessions (sid, sess) VALUES (?, ?) USING TTL <maxAge>`, after a `SELECT` when the store loaded the session |
+| `touch(sid, sess, fn)` | a `SELECT`, then `UPDATE sessions USING TTL <maxAge> SET sess = ? WHERE sid = ?` |
 | `get(sid, fn)` | `SELECT sess FROM sessions WHERE sid = ?` |
 | `destroy(sid, fn)` | `DELETE FROM sessions WHERE sid = ?` |
 | `length(fn)` | `SELECT COUNT(*) AS n FROM sessions` |
 | `clear(fn)` | `TRUNCATE sessions` |
 | `all(fn)` | `SELECT sid, sess FROM sessions` |
 
-`touch()` rewrites the row with both data + fresh TTL — CQL has no way to
-extend TTL without rewriting. Functionally equivalent to redis SETEX.
+`touch()` rewrites the row as it was just read, with a fresh TTL — CQL has no way to
+extend TTL without rewriting.
+
+A CQL write creates an absent row, so the store reads the row first, and skips the write when
+it is gone ([what a store writes](/guides/sessions#what-a-store-writes)). The read and the write
+are two statements: a logout that falls between them is not seen.
 
 `length()`, `clear()`, and `all()` are full-table scans — expensive on large
 tables. Avoid in hot paths.

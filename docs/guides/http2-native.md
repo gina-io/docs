@@ -334,7 +334,10 @@ also discards the rest of such a body, so a client that never reads its answer (
 receive window keeps the answer from finishing) cannot make the bundle hold what it keeps
 sending: Bun 1.2 and 1.3 used to keep it in memory without bound, and Bun 1.4 held the
 client at the stream window. On Node.js gina stops reading such a stream, so the runtime
-holds the client at its flow-control window. HTTP/1.1 is unchanged.
+holds the client at its flow-control window. HTTP/1.1 has no stream to close: since
+`0.7.17`, the rest of a refused upload, or of a body past `server.maxBodySize`, is read and
+dropped there for a bounded time; see
+[Staged file lifecycle](/guides/file-uploads#staged-file-lifecycle).
 
 Before `0.6.33` the key was `maxStreamsPerSecond` and it counted *new streams*; it is
 no longer read (one boot warning names it) — see the

@@ -938,11 +938,39 @@ on indefinitely. A submit
 [waiting for a staged upload](/guides/file-uploads#submitting-while-an-upload-is-in-flight)
 that then fails is released the same way: it never sends (*since 0.7.2*).
 
-:::warning A hanging link request never releases
-Link requests carry no deadline, so a request that never terminates never
-settles and its anchor stays in the loading state. Every other outcome —
+:::warning Without a time limit, a hanging link request never releases
+A link request has no time limit unless you set one (see below), so a request
+that never ends keeps its anchor in the loading state. Every other outcome —
 success, error, abort, network failure — releases it.
 :::
+
+### A link request that never answers
+
+*Added in 0.7.17.* Give the links of a handler a time limit, in milliseconds, and
+one link a limit of its own:
+
+```js
+new LinkHandler({ timeout: 15000 }).on('ready', function () {});
+```
+
+```html
+<a data-gina-link href="/reports/42">Open</a>                                   <!-- 15 seconds -->
+<a data-gina-link href="/exports/all.zip" data-gina-link-timeout="120000">Export</a>  <!-- 2 minutes -->
+<a data-gina-link href="/exports/live" data-gina-link-timeout="0">Live</a>      <!-- no limit -->
+```
+
+A request still running at its limit is stopped and reported like any other failure:
+`error` fires with `{ status: 408, error: 'Request Timeout' }`, the function named in
+`data-gina-link-event-on-error` receives the same object, and the link is released.
+
+- The limit covers the **whole request, the download included**. Give a link to a large
+  file a limit of its own, long enough for a slow connection.
+- A link's own value wins over the handler's. `0` means no limit.
+- A value that is not a number of milliseconds (`"15s"`) is ignored, with a console
+  warning in dev mode.
+
+There is no limit unless you set one. The link plugin is part of the browser bundle, so
+a bundle picks this up when it is rebuilt.
 
 ### The default look, and how to replace it
 

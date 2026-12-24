@@ -11,7 +11,7 @@ prereqs:
   - '[Projects and bundles](/concepts/projects-and-bundles)'
 ---
 
-The `connector` command group inspects and maintains `connectors.json` across a project's `shared/config/` and each bundle's `config/` directory. It reports the effective overlay that every bundle sees at runtime, adds or removes entries, lints / auto-fixes common schema drift, runs a one-off inference against a configured AI connector, lists an AI connector's provider models, and probes connectors for readiness. The config subcommands (`list` / `add` / `rm` / `migrate`) and `connector:test`'s default validate-only mode are **offline** — no framework socket or network call; only `connector:infer`, `connector:models`, and `connector:test --connect` reach out, contacting the configured AI provider.
+The `connector` command group inspects and maintains `connectors.json` across a project's `shared/config/` and each bundle's `config/` directory. It reports the effective overlay that every bundle sees at runtime, adds or removes entries, lints / auto-fixes common schema drift, runs a one-off inference against a configured AI connector, lists an AI connector's provider models, probes connectors for readiness, and audits their npm drivers for known vulnerabilities. The config subcommands (`list` / `add` / `rm` / `migrate`) and `connector:test`'s default validate-only mode are **offline** — no framework socket or network call; only `connector:infer`, `connector:models`, and `connector:test --connect`, which contact the configured AI provider, and `connector:audit`, where npm contacts its registry, reach out.
 
 - **`connector:list`** — read-only inventory of every declared connector, with driver install status and version-pin warnings.
 - **`connector:add`** — write a connector entry to shared or bundle scope, with driver install hint.
@@ -20,6 +20,7 @@ The `connector` command group inspects and maintains `connectors.json` across a 
 - **`connector:infer`** — run a one-off inference against a configured AI connector outside a request; `--stream` for token-by-token NDJSON.
 - **`connector:test`** — probe configured connectors for readiness (config / driver / secrets) and exit non-zero on any failure; `--connect` adds a live AI `models.list` probe (zero generation tokens).
 - **`connector:models`** — list the models a configured AI connector's provider can serve; the read sibling of `connector:test --connect` (the same credentialed `models.list()` call, zero generation tokens).
+- **`connector:audit`** — report the known vulnerabilities of the connectors' npm drivers, from `npm audit`, and exit non-zero at or above a severity.
 
 ```mermaid
 flowchart LR
@@ -283,9 +284,10 @@ The detector walks the project root looking for a lockfile, in this order:
 | Order | Lockfile | Package manager | Install subcommand |
 |-------|----------|-----------------|--------------------|
 | 1 | `bun.lockb` | bun | `bun add <pkg>@<range>` |
-| 2 | `pnpm-lock.yaml` | pnpm | `pnpm add <pkg>@<range>` |
-| 3 | `yarn.lock` | yarn | `yarn add <pkg>@<range>` |
-| 4 | `package-lock.json` | npm | `npm install <pkg>@<range>` |
+| 2 | `bun.lock` *(since 0.7.17)* | bun | `bun add <pkg>@<range>` |
+| 3 | `pnpm-lock.yaml` | pnpm | `pnpm add <pkg>@<range>` |
+| 4 | `yarn.lock` | yarn | `yarn add <pkg>@<range>` |
+| 5 | `package-lock.json` | npm | `npm install <pkg>@<range>` |
 | — | *(no lockfile)* | npm (fallback) | `npm install <pkg>@<range>` |
 
 The first match wins. When no lockfile is present, npm is the fallback — the detector logs `(fallback — no lockfile found)` so it's visible in the output.
@@ -942,6 +944,86 @@ A provider client that exposes no `models.list` is reported as **unsupported** w
 :::note AI connectors only — secrets never printed
 Like its siblings, `connector:models` only works with `ai` connectors (any other type errors cleanly), needs the provider SDK (`@anthropic-ai/sdk` for `anthropic://`, `openai` for OpenAI-compatible schemes) installed in the project's `node_modules`, and never prints a resolved credential — a detached CLI sees only its own shell environment, so export the key or pass `--api-key` for a one-off call. See [`connector:infer`](#connectorinfer)'s credentials section for the details.
 :::
+
+---
+
+## `connector:audit` {#connectoraudit}
+
+*New in 0.7.17*
+
+Report the known vulnerabilities of the npm drivers behind a project's connectors, and exit non-zero when one is serious enough: a CI gate to run beside [`connector:test`](#connectortest). It runs `npm audit --json` in the project and keeps only what reaches a driver declared in `connectors.json`: the driver's own advisories and those of its dependencies, each with the path that leads to it. The rest of the project's dependency tree stays the business of `npm audit`.
+
+:::caution Makes a network call
+npm sends the list of the project's packages to the registry it is configured with, as it does for any `npm audit`. The answer is only as complete as that registry's: a private one that does not relay advisories reports none.
+:::
+
+```mermaid
+flowchart LR
+    A["shared + &lt;bundle&gt;<br/>connectors.json"] --> B["npm drivers"]
+    C["package-lock.json"] --> D["npm audit --json"]
+    B --> E{"advisories that<br/>reach a driver"}
+    D --> E
+    D -->|could not run| H["reason on stderr (exit 1)"]
+    E -->|below the level| F["PASS (exit 0)"]
+    E -->|at or above it| G["FAIL (exit 1)"]
+```
+
+```bash
+gina connector:audit @<project>                          # fails on high and critical
+gina connector:audit @<project> --audit-level=moderate   # fails on moderate too
+gina connector:audit @<project> --format=json            # machine-readable report
+gina connector:audit                                     # from the folder of a registered project
+```
+
+It covers every connector of the project, the shared entries and each bundle's, so it takes no connector or bundle name.
+
+### Flags
+
+| Flag | Description |
+|------|-------------|
+| `--audit-level=<level>` | The lowest severity that fails: `info`, `low`, `moderate`, `high` (default) or `critical`. Findings below it are still printed. |
+| `--format=json` | Print the report as JSON instead of text. |
+
+### Output
+
+```text
+@myproject:
+  couchbase@3.2.0 (shared/docs, api/docs): high
+      high  parse-duration has a Regex Denial of Service that results in event loop delay and out of memory
+          couchbase > parse-duration  <2.1.3  https://github.com/advisories/GHSA-hcrg-fc28-fcg5
+      fix: npm install couchbase@4.8.1 (a major version change)
+  ioredis@5.4.1 (shared/cache): clean
+  shared/local (sqlite): built-in driver, no package to audit
+
+2 drivers: 1 vulnerable, 1 clean, 0 not audited. FAIL (--audit-level=high)
+```
+
+With `--format=json`, the report is one object: `{ project, packageManager, lockfile, auditLevel, fail, drivers, skipped }`. Each `drivers[]` entry holds `name`, `version`, `status`, `severity`, `fix` (npm's own `fixAvailable`), `advisories` (`{ package, path, severity, title, url, range }`) and `connectors`. `skipped` lists the connectors that have no npm package to audit, with the reason.
+
+| `status` | Meaning | Fails |
+|----------|---------|-------|
+| `clean` | npm reports nothing that reaches the driver. | No |
+| `vulnerable` | At least one advisory reaches it; `severity` is the highest. | At or above `--audit-level` |
+| `missing` | Not in the lockfile and not installed: there is no code to audit. | No |
+| `unlocked` | Installed in `node_modules` but absent from the lockfile, which is what npm audits: it was not audited. | Always |
+
+### When the audit cannot run
+
+It exits `1` with the reason on stderr and prints no report, so a step that could not check never reads as a clean one:
+
+- the project is not registered on this machine, as on a new CI runner: register the checkout first with [`project:import`](./project.md#projectimport);
+- the project has no `package-lock.json` or `npm-shrinkwrap.json`: create one with `npm install --package-lock-only`;
+- the project has a Bun, pnpm or Yarn lockfile: run the audit it names (`bun audit`, `pnpm audit`, `yarn npm audit`) instead. Only npm's audit gives the dependency path that ties a vulnerable package to a driver;
+- npm is not installed, its registry does not answer, or its output is not a report (npm 7 or later is required).
+
+Two npm settings can empty its report without an error: `offline`, and `omit=dev` (which `NODE_ENV=production` also sets) for a driver declared as a dev dependency. `connector:audit` overrides both for its run.
+
+### Exit codes
+
+| Exit | When |
+|------|------|
+| `0` | No driver has a vulnerability at or above `--audit-level`, or no connector has an npm driver. |
+| `1` | A driver has one, a driver is `unlocked`, the audit could not run, or a usage error (unknown project, `--audit-level` or `--format`, a connector or bundle name). |
 
 ---
 

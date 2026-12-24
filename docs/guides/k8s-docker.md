@@ -218,6 +218,11 @@ used to dial `127.0.0.1:8125` once at every container start.
 | `NODE_ENV` | project `def_env` | Overrides the runtime environment. |
 | `NODE_SCOPE` | project `def_scope` | Overrides the runtime scope. |
 
+Since 0.7.17 every other `GINA_*`, `VENDOR_*` and `USER_*` variable of the container reaches the
+bundle's `getEnvVar()` too, `GINA_CULTURE` for instance; before, only the ones the launcher sets
+itself did. The launcher's own values (the version, the paths, and what it reads from
+`settings.json`, such as the log level) are not replaced by the container's.
+
 ---
 
 ## Liveness and readiness probes
@@ -640,9 +645,8 @@ In containers, coloured multi-line log output is not useful — log collectors
 expect one JSON line per event. Two environment variables switch the logger to
 JSON output:
 
-- **`GINA_LOG_FORMAT=json`** — emit JSON lines on stdout. Works in any
-  environment; the default is `text` (the coloured, human-readable format), so
-  `docker logs` is unchanged unless you opt in.
+- **`GINA_LOG_FORMAT=json`** — emit JSON lines on stdout. The default is `text` (the
+  coloured, human-readable format), so `docker logs` is unchanged unless you opt in.
 - **`GINA_LOG_STDOUT=true`** — the container preset: emits JSON **and** skips the
   MQ transport (there is no MQ listener inside a container). Kept for back-compat;
   it implies JSON output. **`gina-container` applies this preset itself when the

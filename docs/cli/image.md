@@ -18,7 +18,7 @@ The `image` command group packages a project bundle as a standard [OCI](https://
 - **`image:rm`** — remove an image from the container host.
 - **`image:run`** — run an image as a container on the container host.
 
-All four resolve the container host the same way, so `image:list` always shows what `image:build` would build onto — and `image:run` runs it right there. `image:list`, `image:rm` and `image:run` are **host-level**: they take no `@<project>`. Once a container is up, the [`container`](./container.md) group lists and stops it.
+All four resolve the container host the same way, so `image:list` always shows what `image:build` would build onto — and `image:run` runs it right there. `image:list`, `image:rm` and `image:run` are **host-level**: they take no `@<project>`. Once a container is up, the [`container`](./container.md) group lists it, reads its log, stops it and removes it.
 
 ```mermaid
 flowchart LR
@@ -308,7 +308,7 @@ run unavailable on this host: podman not found on ssh://build@lin (buildah 1.44.
 ```
 :::
 
-Use the [`container`](./container.md) group to see what is running and stop it.
+Use the [`container`](./container.md) group to see what is running, read a log, stop a container and remove it. A detached container that exits at once has usually failed at boot: [`container:logs`](./container.md#containerlogs) says why.
 
 ### Flags
 
@@ -333,6 +333,8 @@ curl http://127.0.0.1:3101/demo/
 
 `--publish` overrides entirely, `--publish=none` disables publishing, and an image with no `EXPOSE` and no flag publishes nothing.
 
+A container host can be set to share its own network with every container (`netns = "host"` in its `containers.conf`). podman then publishes nothing: the bundle answers on its own port, `ports` still holds the maps that were asked for, and [`container:ps`](./container.md#containerps) lists none.
+
 ### Environment values {#run-env}
 
 `--env-var` / `--env-file` hand values to the container **without ever placing them in a process argv or a shell**: the lines ride stdin into a `0600` file (over ssh, a remote `mktemp` file a `trap` removes when the command ends), so they never appear in the host's process list. A value may contain any character except a newline, which the `KEY=VALUE` line format cannot represent; a key must match `[A-Za-z_][A-Za-z0-9_]*`.
@@ -345,6 +347,16 @@ gina image:run localhost/myproject/demo:prod --env-var=DB_PASSWORD=… --env-var
 ```
 
 `--env-var` is repeatable, and an inline value wins over the same key in `--env-file`.
+
+Each line of the file holds one `KEY=VALUE` pair, so a value that spans lines, such as a PEM private key, does not fit: encode it on one line (base64, for example) and decode it in the application. A malformed entry stops the command. The message names its place (a line number, or the position of the `--env-var`) and never its text, which may be a piece of a secret:
+
+```text
+line 4 of `./.env.prod`: invalid env entry, not shown because it may hold a secret — expected KEY=VALUE
+```
+
+:::note Up to 0.7.16
+The message printed the malformed line itself. Check a log that holds « invalid env entry » or « invalid env key » for a line of a secret.
+:::
 
 ### Output
 
@@ -365,7 +377,7 @@ ID=$(gina image:run localhost/myproject/demo:prod)
 {"host":"ssh://build@lin","id":"42651ca9ea32…","name":"demo","image":"localhost/myproject/demo:prod","ports":["3101:3101"]}
 ```
 
-`id` is the **full 64-character** id podman printed — [`container:ps`](./container.md#containerps) and [`container:stop`](./container.md#containerstop) report the 12-character short id, so correlate by prefix, not equality. `name` is `null` when `--name` was not given (podman named it — `container:ps` shows what it picked). `ports` carries the published maps as podman `-p` values.
+`id` is the **full 64-character** id podman printed — [`container:ps`](./container.md#containerps) and [`container:stop`](./container.md#containerstop) report the 12-character short id, so correlate by prefix, not equality. `name` is `null` when `--name` was not given (podman named it — `container:ps` shows what it picked). `ports` carries the maps asked of podman, as its `-p` values.
 
 ### Streaming
 

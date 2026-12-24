@@ -117,11 +117,93 @@ flowchart TD
 | `password` | `""` | Supports `${secret:KEY}` substitution |
 | `connectionLimit` | `10` | Maximum number of connections in the pool |
 | `ssl` | (none) | SSL options passed directly to `mysql2` |
+| `readyTimeout` | `50000` | How long, in milliseconds, the bundle keeps trying to connect at boot while the server is not up yet. See [When the server is not up yet](#when-the-server-is-not-up-yet) |
+| `retryTimeout` | `2000` | How long, in milliseconds, a query tries to get a connection again while the server cannot be reached; `0` turns it off. See [When the server cannot be reached for a moment](#when-the-server-cannot-be-reached-for-a-moment) |
+| `queryTimeout` | (no limit) | How long, in milliseconds, a statement may wait for its answer. At the limit the query fails and its connection is closed. See [When an answer never comes](#when-an-answer-never-comes) |
 
 The entry key (`"mydb"` above) is the model name you pass to `getModel()` in
 controllers. See the
 [connectors.json reference](/reference/connectors#mysql) for the TLS example
 and full field semantics.
+
+### When the server is not up yet
+
+A bundle often starts before its database: after a host restart, or in a compose file. At boot,
+Gina tries the connection again until the server answers, with pauses that grow from 0.5 to
+5 seconds and one warning in the log per failed attempt. When `readyTimeout` is spent, it logs the
+last error and the bundle exits.
+
+A failure that another attempt cannot fix is reported at once: a refused password, an unknown database.
+
+Two limits to know:
+
+- A wrong `host` or `port` looks the same as a server that is not up yet, so it is reported only
+  when `readyTimeout` is spent. Lower it to fail faster.
+- `gina bundle:start` ends a bundle that is not ready after about 64 seconds, so a `readyTimeout`
+  at or above that has no effect there.
+
+This covers the boot. For a query during a later outage, see the next section.
+
+### When the server cannot be reached for a moment
+
+A query that needs a new connection while the server is down, during a restart or a short network
+failure, does not fail at once. The pool tries to open the connection again for up to 2 seconds,
+and the statement is sent once a connection is there. A connection that your code takes from the
+pool for a transaction gets the same treatment.
+
+**A statement that was already sent is never sent again.** Its reply may be what was lost, and a
+write could then run twice. That query returns its error, and your code decides: see
+[Transient vs permanent errors](#transient-vs-permanent-errors).
+
+`retryTimeout` on the connector entry changes the limit, in milliseconds:
+
+| `retryTimeout` | Connection refused | Connection that gets no answer |
+|---|---|---|
+| not set | tried again for up to 2 seconds | left to `mysql2`, which gives up after 10 seconds |
+| `1000` | tried again for up to 1 second | the query stops waiting after 1 second |
+| `0` | the query fails at once | left to `mysql2`, which gives up after 10 seconds |
+
+- The time a query waits for a busy pool does not count.
+- When the pool is full and the server gives no answer, a query that was already waiting its turn
+  can take up to twice the limit.
+- The log gets one warning per outage, and one line when the server can be reached again.
+
+### When an answer never comes
+
+A statement has no time limit by default. When its answer never comes, because the server hangs or
+the link dropped without a word, its caller waits, and the connection is not available to other
+queries. Set `queryTimeout` on the connector entry to limit the wait, in milliseconds:
+
+```json title="src/api/config/connectors.json"
+{
+  "mydb": {
+    "connector"   : "mysql",
+    "database"    : "mydb",
+    "queryTimeout": 5000
+  }
+}
+```
+
+At the limit, the query fails with an error whose `isTransient` is `true` and whose
+`transientReason` is `mysql:sequence-timeout`. Its connection is closed, and the pool opens another one
+when a query needs it.
+
+**The statement may still have run.** The limit says that no answer came, not that nothing was done.
+Gina never sends the statement again: before your code repeats a write, check whether it is there, or
+make the write safe to repeat.
+
+- The limit covers the whole answer, rows included, so set it above your slowest statement.
+- The time a query waits for a connection does not count.
+- The server may go on with the statement after the connection is closed. To stop it there too, set
+  a limit on the server: `max_execution_time` on MySQL (`SELECT` only, in milliseconds),
+  `max_statement_time` on MariaDB (in seconds).
+- A connection that your code takes for a transaction has the same limit. It is closed too, so the
+  next statements on it fail at once, and the server rolls the transaction back, unless the answer
+  that got lost was the one to `commit()`: the transaction may then be done. Release it as usual.
+- A statement that your code prepares by itself, with `conn.prepare()`, has no limit.
+- A value that is not a number of milliseconds above 0, such as `"30s"`, is ignored, with one
+  warning at boot. The `queryTimeout` of a
+  [route](/guides/routing), which accepts `"30s"`, is another setting: it limits `self.query()`.
 
 ---
 
@@ -260,7 +342,8 @@ Like every data connector, a failed MySQL query rejects with an error stamped
 token when the condition is retryable (a timeout, a dropped connection, a
 server warming up), `null` when it is permanent. A deadlock or lock-wait
 timeout surfaces as `mysql:deadlock` / `mysql:lock-wait-timeout`, connection
-exhaustion as `mysql:too-many-connections`. The classifier normalizes signals
+exhaustion as `mysql:too-many-connections`, a statement that reached
+[`queryTimeout`](#when-an-answer-never-comes) as `mysql:sequence-timeout`. The classifier normalizes signals
 the driver already carries — socket errno and the driver's error codes — and
 is deliberately conservative: anything unrecognized is reported permanent. See
 [Transient vs permanent errors](/guides/models#transient-vs-permanent-errors)

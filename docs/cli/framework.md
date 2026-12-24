@@ -120,13 +120,34 @@ the failure, then exits with the start's [exit code](#start-exit-codes).
 
 ---
 
-## `framework:status`
+## `framework:status` {#frameworkstatus}
 
-Check whether the framework server is running.
+Check whether the framework server is running, then list the bundles running and their count.
 
 ```bash
 gina framework:status
+# or
+gina status
+gina --status
+gina -t
 ```
+
+Example output:
+
+```text
+[48213] Running: v0.7.17 (default)
+2 bundle(s) running:
+    api@myproject            pid 48302
+    web@myproject            pid 48317
+```
+
+Each running framework version prints one line, with its pid; `(default)` marks the version the CLI uses. When none runs, the first line reads `Gina is not running`.
+
+Bundles are detached processes: they keep running after `gina framework:stop`, so the bundle lines are printed whether the framework runs or not. A bundle is listed when its pid file in the framework's run directory (`<bundle>@<project>.pid`) holds the pid of a live process.
+
+:::note `gina --status` and `gina -t` before 0.7.17
+`gina help` listed both flags, but up to 0.7.16 they answered `gina: 'framework:-t' is not a valid command.` and exited 1. Use `gina framework:status` there.
+:::
 
 ---
 
@@ -357,8 +378,8 @@ gina framework:set --<flag>=<value>
 | `--host-v4` | IPv4 address the CLI **connects to** when reaching the framework socket (default `127.0.0.1`) |
 | `--bind-host` | Address the framework socket and MQ listener **bind to** (default `127.0.0.1`). Pass `0.0.0.0` to expose the control plane beyond this host (deliberate opt-in) |
 | `--hostname` | Hostname |
-| `--culture` | Default culture (e.g. `en_US`) |
-| `--timezone` | Default timezone (e.g. `America/New_York`) |
+| `--culture` | Default culture (e.g. `en_US`): the `GINA_CULTURE` of the bundles the daemon starts. A `GINA_CULTURE` set in the shell of `gina start` does not replace it |
+| `--timezone` | Default timezone (e.g. `America/New_York`): the `GINA_TIMEZONE` of the bundles the daemon starts. A `GINA_TIMEZONE` set in the shell of `gina start` does not replace it |
 | `--prefix` | Framework install prefix path |
 | `--global-mode` | Enable/disable global mode |
 

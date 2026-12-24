@@ -19,6 +19,397 @@ upward to the target version.
 
 ---
 
+## 0.7.16 → 0.7.17
+
+### Security — the JSZip copy behind `lib/archiver` moves to 3.10.2, and `decompress()` checks every name first (bundle restart)
+
+`lib/archiver` loads its own copy of JSZip, which moves from 3.2.1 to 3.10.2. Two published
+advisories match 3.2.1, both on its reading side, which gina uses only in
+`lib.archiver.decompress()`, and through it in `gina project:restore`:
+[GHSA-jg8v-48h5-wgxg](https://github.com/advisories/GHSA-jg8v-48h5-wgxg) (prototype pollution)
+and [GHSA-36fh-84j7-cv5h](https://github.com/advisories/GHSA-36fh-84j7-cv5h) (path traversal).
+In the archives tested on 3.2.1, gina's own check refused every entry that left the target
+directory, and nothing was added to `Object.prototype`.
+
+What `decompress()` does differently:
+
+- An entry named `__proto__` (it was dropped without an error) or `hasOwnProperty` (it made the
+  whole archive fail) is extracted like any other file.
+- Every entry name is checked before anything is written. An archive with an entry that leaves the
+  target, or a file entry that names the target itself, is refused with nothing written; the
+  entries listed before it used to stay on disk.
+- A `../x/` directory entry is created as `x/` inside the target; it used to refuse the archive.
+
+`compress()` keeps its API.
+
+**What to check:** restart each bundle after upgrading. Code that cleaned up a partly extracted
+directory after an « unsafe entry path » error has nothing to clean any more; an error met while an
+entry is read or written can still leave the earlier ones in place.
+
+### Security — a session removed by a logout is not created again (bundle restart)
+
+A request still running when the user logged out wrote its copy of the session back when it ended, and the
+old session id was valid again until it expired. The same happened when a login changed the session id. With
+Couchbase and ScyllaDB any such request did it; with MongoDB, Redis and SQLite, one that had changed its session.
+
+A session the store loaded now only replaces its record. On Couchbase, ScyllaDB and MongoDB, a request that
+changed nothing no longer overwrites what another request saved either; it costs them one more read. See
+[what a store writes](/guides/sessions#what-a-store-writes).
+
+**What to check:** nothing with the stores gina ships. If you wrote your own session store, apply the same rules.
+
+### Security — a refused upload no longer stalls its HTTP/1.1 connection (bundle restart)
+
+Over HTTP/1.1, the rest of a refused upload stayed unread on a kept-alive connection. From about 128 KB of
+it, the next request sent on that connection waited about six seconds, then failed. Behind a proxy that shares
+its connections to the bundle between clients, that request can be another client's. The `431` past
+`upload.maxFieldsSize` and the `413` past `server.maxBodySize` could close the connection at once instead, so a
+client still sending could lose the answer.
+
+Gina now answers, then reads and drops the rest of the body, for two seconds or 8 MB at most
+(`upload.maxFieldsSize` when that is larger, for an upload). HTTP/2 is unchanged. On Bun the limits apply from
+Bun 1.4.3, to a kept-alive connection. See [Staged file lifecycle](/guides/file-uploads#staged-file-lifecycle).
+
+**What to check:** restart each bundle after upgrading. A proxy setting added to work around the stall
+(`Connection: close` towards the bundle, for instance) is no longer needed.
+
+### Security — a long URL no longer holds a bundle up while it is logged (bundle restart)
+
+The built-in [log redaction](/guides/logging#redacting-credentials-from-logs) rule that masks the password of a
+URL took a time that grew with the square of the length on some texts, such as a long run of letters and dots.
+The access line logs the URL of each request, and a 404 logs it twice, so one request, with no account, could
+keep a bundle from answering anything else: about 35 ms for a 404 on an 8 KB URL, 140 ms at 16 KB, and about a
+second for one line at the 60 KB a direct HTTP/2 client can send. The rule now starts at `://` and reads each URL
+once: 0.2 ms at that size. 0.6.19 to 0.7.16 are affected when `log.redact` is on with its built-in rules, which
+is the default.
+
+The rule also masks two forms that were printed: a URL with a password and no user (`redis://:PASSWORD@host`),
+and a URL right after a digit, an underscore or an encoded character (`%2Fhttps://user:PASSWORD@host`).
+
+**What to check:** restart each bundle after upgrading. If you replaced the built-in rules with your own copy
+(`"defaults": false`), put this entry in your `patterns` in place of the old one:
+
+```json
+{ "name": "userinfo", "pattern": "(:\\/\\/[^\\/\\s:@]*:)[^\\/\\s@]+@", "flags": "gi", "replacement": "$1[REDACTED]@" }
+```
+
+Check your own `patterns` the same way: a pattern that can start at every character of a run,
+and reads the rest of the run from each one, takes the same time.
+
+### Security — gina requires `ws` 8.23.4 or later (reinstall, bundle restart)
+
+gina's two package manifests allowed `ws` from 8.23.0. Two advisories published by the `ws` authors cover
+the versions before 8.23.4:
+[GHSA-rx28-c24h-x234](https://github.com/advisories/GHSA-rx28-c24h-x234) (fixed in 8.23.2: an unfinished
+fragmented message kept large buffers in memory) and
+[GHSA-8862-65x6-997w](https://github.com/advisories/GHSA-8862-65x6-997w) (fixed in 8.23.4: decompression
+went on past the size limit, only with `perMessageDeflate`, which gina never turns on). A bundle with
+`ioServer` hands gina's own `ws` to engine.io, so any client that can open its socket reaches it. gina's
+own HTTP/2 WebSocket parser copies each fragment and stops at 100 per message, so it was not affected.
+
+**What to do:** a fresh install already gets 8.23.4. Reinstall gina so that its own `ws` moves, then restart
+the bundles.
+
+### Added — a time limit for `data-gina-link` requests (re-bake)
+
+A link request that never ended kept its link busy for good, with no event. A limit, in
+milliseconds, can now be set for every link of a handler, `new LinkHandler({ timeout: 15000 })`, and
+for one link, `data-gina-link-timeout="60000"`, which wins. At the limit the request stops, `error`
+fires with `{ status: 408, error: 'Request Timeout' }` and the link is released.
+
+There is no limit unless you set one, so nothing changes for existing pages. The limit covers the
+download of the answer: give links to large files a longer one. See
+[Forms and Validation — a link request that never answers](/guides/forms-and-validation#a-link-request-that-never-answers).
+
+### Fixed — Cmd/Ctrl, Shift and Alt clicks on popin links are left to the browser (re-bake)
+
+Such a click opened the dialog, or loaded a link of the popin's content into it. The browser now opens
+its tab or window, or downloads the link, as a middle click already did. This covers `data-gina-dialog`
+triggers, the older `data-gina-popin-name` ones, and the links inside a popin.
+
+**What to check:** a link to a route that renders a fragment for a popin opens, in its own tab, as that
+fragment without your layout. Where that matters, use a `<button>` as the trigger, which has nothing to
+open in a tab, or let the route render its layout for a normal page load.
+
+### Fixed — `gina.popin.on()` hears every popin, and a preloaded open fires `loaded` (re-bake)
+
+`gina.popin.on('<event>', handler)` now receives `open`, `loaded`, `close`, `success`, `error` and
+`destroy` from every popin; only `ready` ever reached it. `loaded` also fires when the content came from
+the hover or focus preload, on a popin's own `on()` too.
+
+**What to check:** handlers you registered this way and that never ran now run. Remove the ones you
+replaced with another mechanism. See [the `gina.popin` API](/guides/popin#the-ginapopin-api).
+
+### Fixed — an element with its own `id` works in popin content (re-bake)
+
+A `gina-popin-close` element with an `id` closed the popin on its first open only, and a link with an
+`id` closed the popin and loaded nothing. Both now behave as they do without an `id`.
+
+**What to check:** a link with an `id` that you used to close a popin: give it the `gina-popin-close`
+class.
+
+### Fixed — in dev mode, the Inspector bar no longer keeps a page out of the back/forward cache (re-bake)
+
+The Inspector bar kept a message channel open on every dev page, which made the browser drop the page it
+keeps for Back and load it anew. The bar now closes the channel when the page is left. Nothing to change;
+pages outside dev mode do not carry the bar.
+
+### Fixed — a watched file stays watched when a save replaces it (bundle restart)
+
+Many editors save by renaming a new file over the old one. After one such save, a
+[`watchers.json`](/reference/watchers) entry heard nothing more until the next start, and in dev mode a
+bundle controller saved that way did not reload on macOS. Both now work; one save can call a listener
+more than once.
+
+### Fixed — with Redis and SQLite, a cookie lifetime changed alone is kept (bundle restart)
+
+A request that changed only the session cookie's lifetime, for example `req.session.cookie.maxAge = …` and
+nothing else, lost it with these two stores: the next request had the previous lifetime. The stored record
+now takes the request's cookie. The other stores gina ships keep it too. See
+[what a store writes](/guides/sessions#what-a-store-writes).
+
+**What to do:** restart the bundles after upgrading.
+
+### Fixed — `bundle:start` says what to run when a bundle has no port in the environment (nothing to restart)
+
+After `gina env:add <env>` without `@<project>`, which gives no bundle a port, starting a bundle of that
+project in that environment failed on a TypeError. It now says that the bundle has no port there and names
+`gina env:add <env> @<project>`. A start of several bundles lists that bundle among those that could not start.
+
+**What to do:** nothing; run the command it names.
+
+### Fixed — the Couchbase v4 connector prints no deprecation with SDK 4.8 (bundle restart)
+
+With Couchbase SDK 4.8 or later, every boot printed `[CBJS_DEP_CALLBACK] DeprecationWarning: Node-style
+callbacks are deprecated…`, from the connector's own connection call. The connector now uses the SDK's
+promise there; it connects the same way and reports the same errors.
+
+**What to do:** restart the bundles after upgrading.
+
+### Fixed — a database that is not up yet no longer ends the boot (bundle restart)
+
+The MySQL, PostgreSQL and ScyllaDB connectors dialled their server once at boot, and any failure
+made the bundle exit. A bundle started a few seconds before its database, after a host restart or
+in a compose file, was gone by the time the database answered.
+
+The connection is now tried again at boot, with pauses of 0.5 to 5 seconds and one warning in the
+log per failed attempt, until the server answers or `readyTimeout` is spent. `readyTimeout` is the
+field Couchbase entries already have: milliseconds, per entry in `connectors.json`, 50 seconds by
+default. MongoDB, whose driver retries by itself, gets the same limit and no extra attempt.
+
+- **A refused password or an unknown database is still reported at once.**
+- **A wrong host or port is now reported after 50 seconds**, not at once: it looks the same as a
+  server that is not up yet. Set a lower `readyTimeout` on the entry to fail faster, for example
+  where a supervisor restarts the bundle.
+- The error now keeps the one the driver reported as its `cause`.
+
+**What to do:** restart the bundles after upgrading. Nothing to change in the configuration.
+
+### Added — a MySQL or PostgreSQL query waits out a short outage (bundle restart)
+
+A query that needed a new connection while its server was down failed at once, although nothing had
+been sent. The pool now tries to open the connection again for up to 2 seconds, then sends the
+statement. A statement that was already sent is never sent again, because a write could run twice.
+
+- **A query during a longer outage now takes 2 seconds to fail**, not a few milliseconds. Set
+  `retryTimeout` on the connector entry to change the limit, in milliseconds; `0` restores the
+  previous behaviour.
+- **When `retryTimeout` is set, it also limits the wait for a connection that gets no answer.** When
+  it is not, that wait is left to the driver, as before.
+- The connection errors that `pg` reports without a code, such as
+  `Connection terminated unexpectedly`, now carry `isTransient: true`. If your bundles render
+  transient errors as `503`, these errors now get a `503` too.
+
+**What to do:** restart the bundles after upgrading. Look at any code that retries these queries by
+itself: the two limits add up.
+
+### Added — `queryTimeout` limits how long a MySQL or PostgreSQL statement waits for its answer (bundle restart)
+
+A statement whose answer never came, from a server that hangs or over a link that dropped, kept its
+caller and a connection of the pool waiting without limit. Set `queryTimeout` on the connector entry,
+in milliseconds, to end the wait: the query fails with a transient error and its connection is closed.
+
+- **It is off by default**: nothing changes until an entry sets it.
+- **The statement may still have run**, and Gina never sends it again. Check before you repeat a write.
+- If your bundles render transient errors as `503`, a statement that reaches the limit gets a `503`.
+
+**What to do:** nothing, unless you want the limit. To choose one, see
+[MySQL](/data/mysql-orm#when-an-answer-never-comes) or
+[PostgreSQL](/data/postgresql-orm#when-an-answer-never-comes).
+
+### Fixed — a lost MySQL connection no longer answers an entity method twice (bundle restart)
+
+When a MySQL connection was lost while the server prepared a statement, an entity method called with a
+callback ran it twice, with the same error. `mysql2` prepares a statement before it executes it, and
+it answers both steps. A method used as a promise was settled once, but its error message named the SQL
+file twice. Gina now passes on the first answer only.
+
+**What to do:** restart the bundles after upgrading. A guard that your code has against a second
+answer can go. Code that calls `pool.execute()` on the driver's pool by itself still gets both answers.
+
+### Fixed — `GINA_LOG_FORMAT` reaches a bundle started through the daemon (daemon and bundle restart)
+
+`GINA_LOG_FORMAT=json` had no effect on a bundle started with `gina bundle:start`: the bundle's
+logger had chosen its format before the bundle received the daemon's variables. Set on `gina start`,
+it now reaches every bundle that daemon starts, and `gina bundle:start` reads the start of a bundle
+that logs JSON. `GINA_LOG_STDOUT` is unchanged there.
+
+**What to check:** nothing, unless the daemon's environment already holds `GINA_LOG_FORMAT`. Its
+bundles' [log files](/guides/logging#file-transport-experimental) and the boot lines that `gina bundle:start`
+prints change format then, and JSON log lines carry `requestId` and `durationMs`. See
+[Where to set it under the daemon](/guides/logging#where-to-set-it-under-the-daemon).
+
+### Fixed — a container's own variables reach `getEnvVar()` under `gina-container` (restart the container)
+
+Under `gina-container`, `getEnvVar()` found only the variables the launcher sets itself. Every other
+`GINA_*`, `VENDOR_*` or `USER_*` variable of the container read as undefined, while the daemon
+passes the ones of its own environment on. They are found now. The launcher's own values keep their
+place, and nothing is added to the bundle's command line.
+
+**What to check:** a variable that your container already sets and that had no effect takes effect:
+`GINA_CULTURE` becomes the default culture of a bundle whose `settings.json` names none.
+
+### Fixed — a numbered event of an entity no longer throws (bundle restart)
+
+An entity method that emitted a numbered variant of its trigger, `user#insert1` then `user#insert2`
+from a loop, threw `apply is not a function` at that line, an uncaught exception when the loop ran in
+a callback. Such an event is now an ordinary one: it reaches the listeners you put on it
+(`user.on('user#insert1', fn)`). It never answers the caller: only the trigger itself,
+`user#insert`, does.
+
+**What to check:** nothing.
+
+### Fixed — a very large `readyTimeout` on a Couchbase entry no longer ends the boot at once (bundle restart)
+
+Above 2147483647 ms (24.8 days; `Infinity` in code), the value was too large for a Node.js timer,
+which then fires after 1 ms: the bundle stopped at boot, saying that Couchbase did not become ready
+in time. The value is capped there now, as it is for the other connectors.
+
+**What to check:** nothing.
+
+### Fixed — a plain-http bundle on the express engine starts without a certificate (bundle restart)
+
+The express engine read the bundle's TLS key and certificate at boot whatever its scheme, so a bundle serving
+plain `http` with no certificate on disk stopped with an `ENOENT` naming `private.key` (gina generates no
+certificate). It now reads them only for an `https` scheme, as the isaac engine does. An `https` bundle on
+express whose certificate cannot be read now stops with the same error as on isaac, the one the
+[troubleshooting guide](/guides/troubleshooting) quotes, followed by the `ENOENT` naming the file; it used to
+print the bare `ENOENT`.
+
+**What to check:** restart the bundles that run on express after upgrading. A certificate made only so that an
+`http` bundle could start is no longer needed.
+
+### Fixed — the settings template no longer holds an `engine.io` block that did nothing (bundle restart)
+
+The settings every bundle starts from held `"engine.io": { "port": 4102 }`. Nothing in gina read it.
+WebSocket push is set up with the [`ioServer`](/reference/settings#websocket-push--ioserver) block,
+and engine.io runs on the bundle's own port, so port 4102 is an ordinary reserved port again.
+
+**What to check:** nothing, unless your own code reads `settings["engine.io"]`: define that block in
+the bundle's `settings.json` then.
+
+### Fixed — the settings template no longer says that `maxEntries: 0` removes the cache limit (nothing to restart)
+
+The comment on `server.cache.maxEntries` in the settings template that `gina project:add` copies said `0 = unlimited`.
+It never was: a value of `0` or less is ignored and the default of 1000 entries applies, as the
+[settings reference](/reference/settings#cache) says. The comment now says so; the behaviour is unchanged.
+
+**What to check:** nothing. A `maxEntries: 0` you set kept the 1000-entry limit, and still does.
+
+### Fixed — a control body past 4 KB keeps its `400` over HTTP/1.1 (bundle restart)
+
+`POST /_gina/maintenance` and `POST /_gina/instrument` accept a body of 4 KB at most, and answer `400` past it.
+Over HTTP/1.1 the connection was then closed with the rest of the body unread, so a client still sending it
+often read a reset instead of the `400`. Gina now reads and drops the rest after the answer, within the bounds
+given above for a refused upload. Only a caller the endpoint already admits could send such a body: an address
+in [`app.json` `admin.allowFrom`](/reference/app#admin) for the
+[maintenance toggle](/guides/maintenance-mode#flipping-it-at-runtime), the inspector key for the
+[instrumentation window](/guides/inspector#instrumentation-window--query--flow-capture-outside-dev-mode-inspectorinstrumentation).
+HTTP/2 is unchanged. Affected: 0.4.0 and later for `/_gina/instrument`, 0.6.10 and later for `/_gina/maintenance`.
+
+**What to check:** nothing; restart each bundle after upgrading.
+
+### Fixed — loading a model already registered no longer throws (bundle restart)
+
+`loadAllModels()`, which builds the models of `connectors.json` at boot, threw
+`ReferenceError: connector is not defined` for an entry whose model was already registered for the bundle,
+and the boot did not go on. That entry is now counted under its own name. A boot that loads each model once
+does not take that path.
+
+**What to check:** nothing; restart each bundle after upgrading.
+
+### Fixed — a redirect route's `param.url` without a scheme gets one over HTTP/1.1 (bundle restart)
+
+A redirect route whose `param.url` is a host written without a scheme (`"url": "example.com/docs/"`) answered
+`Location: undefined://example.com/docs/` over HTTP/1.1: Node gives an HTTP/1.1 request no `req.scheme`. Such a
+target now gets the scheme the client used when the request came through a reverse proxy (`X-Forwarded-Proto`,
+then the proxy scheme), else the bundle's `server.scheme`. HTTP/2, where Node sets `req.scheme` from the request's
+`:scheme`, is unchanged, and so is an absolute `param.url`. See
+[Redirect routes](/guides/routing#redirect-routes).
+
+**What to check:** nothing; restart each bundle after upgrading. Write `param.url` as an absolute URL when its
+scheme must not follow the request's.
+
+### Fixed — `gina --status` and `gina -t` run `framework:status`, which also lists the bundles running
+
+`gina help` lists `gina --status | -t`, but no alias mapped either flag: both answered
+`gina: 'framework:-t' is not a valid command.` and exited 1. They now run `framework:status`, which also
+prints « N bundle(s) running » and each `<bundle>@<project>` with its pid, whether the framework runs or not.
+See [`framework:status`](/cli/cli-framework#frameworkstatus).
+
+**What to check:** a script that parses `gina framework:status` reads the bundle lines after the framework
+line (or after `Gina is not running`).
+
+### Added — `gina connector:audit` reports the known vulnerabilities of a project's connector drivers (nothing to restart)
+
+`gina connector:audit @<project>` runs `npm audit` in the project and keeps what reaches a driver declared in
+`connectors.json`: its own advisories and those of its dependencies. It exits 1 when one is at or above
+`--audit-level` (`high` by default), and whenever the audit could not run, so it can gate a CI step. It reads
+npm's audit only: a Bun, pnpm or Yarn project is told which command to run instead.
+See [`connector:audit`](/cli/cli-connector#connectoraudit).
+
+**What to check:** nothing changes until you run it.
+
+### Added — `gina container:logs` and `gina container:rm` (nothing to restart)
+
+`gina container:logs <name|id>` prints the log of a container on the container host, running or exited:
+the last lines with `--tail=<n>`, live with `--follow`, as JSON frames with `--stream`.
+`gina container:rm <name|id>` removes a container, a running one only with `--force`. A container that
+failed at boot can now be read and removed without podman at hand.
+See [`container:logs`](/cli/cli-container#containerlogs) and [`container:rm`](/cli/cli-container#containerrm).
+
+**What to check:** nothing changes until you run them.
+
+### Fixed — `gina image:run` no longer prints the text of a malformed env entry
+
+A malformed line of `--env-file`, or a malformed `--env-var`, was printed back in the error message. A value that
+spans lines, such as a private key, is refused on its second line, so that line of the secret could reach a
+terminal, a CI log or a GUI. The message now names the place (the line number of the file, or the position of the
+`--env-var`) and never the text. See [Environment values](/cli/cli-image#run-env).
+
+**What to check:** look for « invalid env entry » and « invalid env key » in the logs of earlier `image:run`
+commands. If a line of a secret is there, replace that secret.
+
+### Fixed — `keep-params` no longer sends the query to a `//other-host` target
+
+A redirect route with `keep-params: true` and a `param.path` that starts with `//`, such as
+`//other.example/x`, appended the query of the request to that other host. Only a local target
+gets the query now. See [Keeping the query string](/guides/routing#keeping-the-query-string).
+
+**What to check:** a route that relied on it. If the other site needs one of the values, send it from
+a controller action that redirects to a URL you build, with only that value.
+
+### Fixed — `gina connector:add --install` recognises `bun.lock`
+
+Current versions of Bun write the text lockfile `bun.lock`. `connector:add --install` knew the older
+`bun.lockb` only, so it ran `npm install` in such a project. It now runs `bun add`. See
+[`connector:add`](/cli/cli-connector#connectoradd).
+
+**What to check:** a `package-lock.json` that appeared in a Bun project after such a command. Delete it if
+the project does not use npm.
+
+---
+
 ## 0.7.15 → 0.7.16
 
 ### Security — the `engine.io` floor is raised to `^6.6.13` (bundle restart)

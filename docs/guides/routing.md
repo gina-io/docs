@@ -613,6 +613,12 @@ the webroot `/`, and when it is an absolute URL (`https://…` or `//…`). Ever
 its first character, so the `Location` was relative (`documentation/`) and the browser resolved it
 against the request URL.
 
+To send the caller to another origin, a redirect route sets `param.url` instead of `param.path`, written as an
+absolute URL (`"url": "https://example.com/docs/"`). A host written without a scheme (`"url": "example.com/docs/"`)
+gets the request's scheme: over HTTP/2 the request's own `:scheme`; over HTTP/1.1, behind a reverse proxy, the
+scheme the client used (`X-Forwarded-Proto`, then the proxy scheme), else the bundle's `server.scheme`. Up to
+0.7.16 it answered `Location: undefined://example.com/docs/` over HTTP/1.1.
+
 ### Redirecting to a route
 
 A redirect route can name its target route with `param.route` instead of a path:
@@ -659,10 +665,11 @@ normalisation and should stay transparent to request state:
 `/documentation?from=search` then redirects to `/documentation/?from=search`. If the
 target already carries a query of its own, the incoming one is appended with `&`.
 
-Only a **local** target inherits the query. When the redirect points at an absolute
-`param.url` on another origin, the flag is ignored — forwarding the caller's
-parameters would disclose whatever they carried (a session token, an account id) to
-a third party.
+Only a **local** target inherits the query. When the redirect points at another
+origin, with an absolute `param.url` or `param.path`, or with a `param.path` that starts
+with `//`, the flag is ignored — forwarding the caller's parameters would disclose
+whatever they carried (a session token, an account id) to a third party. Up to 0.7.16,
+a `param.path` that starts with `//` still received the query.
 
 :::note
 The redirect that gina generates for a non-root [webroot](#webroot) sets

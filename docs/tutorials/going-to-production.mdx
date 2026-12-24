@@ -1055,10 +1055,11 @@ If TLS ends at your ingress or load balancer, run the bundle as cleartext HTTP/2
 A production log line is read by a collector, not a human. One environment variable switches Gina's logger to newline-delimited JSON:
 
 ```bash
-GINA_LOG_FORMAT=json gina bundle:start api @shortener
+GINA_LOG_FORMAT=json gina start
+gina bundle:start api @shortener
 ```
 
-Every line becomes one JSON object — this is a real request from this project:
+Set it on `gina start`: a bundle gets its variables from the process that started the daemon, so on a later `gina bundle:start` it has no effect ([where to set it](/guides/logging#where-to-set-it-under-the-daemon)). Every line the bundle logs, in its [log file](/guides/logging#file-transport-experimental) or on its own stdout, is then one JSON object — this is a real request from this project:
 
 ```json
 {"ts":"2026-08-14T22:35:18.365Z","level":"info","bundle":"api@shortener","message":"GET [302] /login ","group":"api@shortener","msg":"GET [302] /login ","requestId":"bfe4f591-21d1-4fea-abb5-6a4a2c56b0e8","durationMs":10}

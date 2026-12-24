@@ -533,13 +533,16 @@ TTL itself.
 
 | Express-session method | Mongo operation |
 |---|---|
-| `set(sid, sess, fn)` | `updateOne({_id: sid}, {$set: {sess, expiresAt}}, {upsert: true})` |
-| `touch(sid, sess, fn)` | `updateOne({_id: sid}, {$set: {sess, expiresAt}})` |
+| `set(sid, sess, fn)` | `replaceOne({_id: sid}, {_id, sess, expiresAt}, {upsert})`, `upsert` being `true` for a new session only |
+| `touch(sid, sess, fn)` | `findOne({_id: sid})`, then `updateOne({_id: sid, sess: <as read>}, {$set: {sess, expiresAt}})` |
 | `get(sid, fn)` | `findOne({_id: sid, expiresAt: {$gt: now}})` |
 | `destroy(sid, fn)` | `deleteOne({_id: sid})` |
 | `length(fn)` | `countDocuments({expiresAt: {$gt: now}})` |
 | `clear(fn)` | `deleteMany({})` |
 | `all(fn)` | `find({expiresAt: {$gt: now}}).toArray()` |
+
+A session the store loaded never creates its document again, see
+[what a store writes](/guides/sessions#what-a-store-writes).
 
 `clear()` uses `deleteMany({})` rather than `drop()` so the TTL index is
 preserved — the next `set()` does not have to recreate it.

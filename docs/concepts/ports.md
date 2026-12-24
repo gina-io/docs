@@ -138,5 +138,4 @@ skips this range automatically when allocating bundle ports.
 |------|------|
 | 4100 | Socket server (gina daemon) |
 | 4101 | Beemaster dev inspector |
-| 4102 | engine.io internal transport |
-| 4103–4199 | Reserved for future Gina services |
+| 4102–4199 | Reserved for future Gina services |
