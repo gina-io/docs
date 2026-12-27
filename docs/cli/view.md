@@ -48,7 +48,7 @@ compatibility messages.
 `self.render(data)` looks up the [Swig](/templating/swig) template at:
 
 ```
-src/<bundle>/templates/html/content/<namespace>/<route-name>.html
+src/<bundle>/templates/html/<namespace>/<route-name>.html
 ```
 
 - `<namespace>` — the `namespace` field in `routing.json`
