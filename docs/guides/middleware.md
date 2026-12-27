@@ -145,7 +145,7 @@ Call `done(req, res, next)` to continue the chain. To terminate early, call one 
 the controller methods instead:
 
 ```js
-// src/shared/middlewares/maintenance/index.js
+// shared/middlewares/maintenance/index.js
 
 function MaintenanceMiddleware() {
   var self = this;

@@ -275,7 +275,8 @@ custom company middleware library), Gina provides an optional Express adapter
 
 - Gina's routing still applies
 - Gina's controller convention still applies
-- Express middleware can be mounted via the bundle's `setup.js`
+- Express middleware can be mounted in the bundle's entry file, with `app.use()` inside
+  `onInitialize(function(event, app) { … })`, as the [sessions guide](/guides/sessions) shows
 - HTTP/2 is not available through the Express adapter (Express does not support it natively)
 
 :::tip
@@ -309,7 +310,7 @@ reimplemented as a Gina middleware function.
 If you have an existing Express application, you can migrate incrementally:
 
 1. **Start with the Express adapter** -- mount your existing Express middleware in
-   `setup.js` and convert routes to `routing.json` one at a time
+   `onInitialize`, in the bundle's entry file, and convert routes to `routing.json` one at a time
 2. **Convert controllers** -- move handler functions into `controller.{name}.js` files
    following Gina's naming convention
 3. **Replace middleware** -- convert Express middleware to Gina middleware functions
