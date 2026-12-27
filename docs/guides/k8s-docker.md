@@ -255,8 +255,12 @@ livenessProbe:
 
 ```dockerfile
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s \
-  CMD curl -fsS http://127.0.0.1:<bundle-port>/_gina/health/check || exit 1
+  CMD node -e "require('http').get('http://127.0.0.1:<bundle-port>/_gina/health/check', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"
 ```
+
+The `node:<version>-slim` images hold no `curl`, so the probe runs on Node.js. For a bundle on `https`, use
+`require('https')` and pass `{ rejectUnauthorized: false }` as the second argument of `get`: the certificate does
+not name `127.0.0.1`.
 
 :::note Liveness vs. readiness
 `/_gina/health/check` returns `200` as soon as the HTTP server is listening — it

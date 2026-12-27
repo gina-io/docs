@@ -53,7 +53,8 @@ choose the shape:
 
 Nothing changes in the controller — the action still calls `self.render(data)`.
 A normal browser request gets the full page. A request carrying
-`X-Gina-Navigate: fragment` gets the same route rendered **without its layout**:
+`X-Gina-Navigate: fragment` and `X-Requested-With: XMLHttpRequest`, the two headers
+that Gina's client sends, gets the same route rendered **without its layout**:
 the content blocks alone. Any other header value — or none — renders the full
 page, and the response always advertises `Vary: X-Gina-Navigate` so shared
 caches know the URL has more than one representation.

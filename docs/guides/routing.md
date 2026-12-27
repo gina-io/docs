@@ -603,6 +603,12 @@ requests a `301` remains cacheable as usual.
 }
 ```
 
+:::note A rule on a URL that ends with `/` or with a file extension
+Static files come first. A URL that ends with `/` (the webroot excepted), or with an extension that Gina knows,
+such as `/old.html`, is looked up as a file. When there is none, the answer is `404` and your rule is not reached.
+Redirect such an old URL at your proxy.
+:::
+
 `param.path` is a path of this bundle: the [webroot](#webroot) is prepended, as it is to `url`.
 With the webroot `/dashboard`, the route above redirects to `/dashboard/documentation/`, and
 `"path": "documentation/"` does too. A custom action that hands its request to
@@ -736,8 +742,13 @@ Requests are unchanged by default. A request that asks for a fragment gets one:
 fetch('/dashboard');
 
 // Just the content region, no layout
-fetch('/dashboard', { headers: { 'X-Gina-Navigate': 'fragment' } });
+fetch('/dashboard', {
+  headers: { 'X-Gina-Navigate': 'fragment', 'X-Requested-With': 'XMLHttpRequest' }
+});
 ```
+
+Send both headers, as Gina's own client does. Without `X-Requested-With`, the content comes back inside a
+minimal `<html>` page.
 
 The `fragment` response is the same body the route would produce through
 `self.renderWithoutLayout()` — your template's content, without the surrounding layout. Your
