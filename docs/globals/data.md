@@ -124,6 +124,13 @@ items[0][id]=a0&items[1][id]=a1&items[selected]=a1
 The same keys with `items[selected]` first give the same object. A parent whose
 keys are all indexes stays an array. These rules apply to request bodies, query
 strings, multipart text fields and the forms the browser validator sends.
+
+A segment is always a key of the data, also when every object inherits a member of that
+name: `count[min]=1` gives `{ count: { min: '1' } }` (since 0.7.18; before, the field was
+lost). A number or a boolean takes no nested field; a text is replaced by the nested one.
+
+A name holds at most 64 `[`. A name with more is ignored, and the other fields are kept
+(since 0.7.18; before, there was no limit).
 *Since 0.7.5; before, a name that came after the indexes replaced the first
 element with `{}` and was itself lost when the data was serialized.*
 

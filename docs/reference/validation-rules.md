@@ -59,6 +59,11 @@ rule must be correct for both:
   *after* one of them receives a number even in the browser.
 :::
 
+On the server, a rule reaches a field of a nested object (`address[city]`) at most 64 levels
+below its top-level field, and under a dotted name of at most 1,024 characters. A rule on any other
+nested field has no effect (since 0.7.18; before, there was
+no limit). The data itself is not cut: your action receives it whole.
+
 ---
 
 ## Data rules
@@ -124,6 +129,10 @@ Checks that the value is a string, with optional length bounds.
 ```json
 "password": { "isRequired": true, "isString": [8, 72] }
 ```
+
+An object or a list is refused (*Must be a string*), since 0.7.18. A number or a boolean is not
+refused, and no length bound applies to it: when the type matters, check it in the action. An empty
+string, `null` and an absent field are left to [`isRequired`](#isrequired).
 
 ### isInteger
 

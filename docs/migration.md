@@ -82,6 +82,176 @@ See [How far an index can reach](/globals/data#how-far-an-index-can-reach).
 Restart your bundles: that alone protects the server. **Re-bake** the bundles that serve the
 browser validator (`gina bundle:build`), so that a form nests the same way in the browser.
 
+### Security — the server form validator follows a field's path through the data's own fields (bundle restart and re-bake)
+
+Given a rules object, the server form validator (`gina.plugins.Validator(rules, data, formId)`)
+matches a field sent as `a[b]`, or inside an object, to its rule, then writes the outcome back along
+the path of the field.
+Since 0.7.18 that path is followed through the own fields of the data. A key named `__proto__`, or a
+bracket name with a segment of that name, is not a field: it is absent from the result. The data of a route that declares a DTO ([`param.dto`](/guides/dtos)) goes through the
+same code.
+
+Nothing changes in this matching for a field named `constructor` or `prototype`.
+
+**What to check:** nothing, unless a form of yours sends a field literally named `__proto__`: rename it.
+
+Restart your bundles: that alone protects the server. **Re-bake** the bundles that serve the
+browser validator (`gina bundle:build`).
+
+### Security — `JSON.clone()` copies an object that has a field named `constructor` (bundle restart and re-bake)
+
+`JSON.clone()` read the class of an object from its `constructor` property. A plain object with a
+field of that name was taken for a class instance and returned as it is, not copied.
+
+Since 0.7.18 the class is read from the prototype, so the object is copied and the field is data like any
+other. The server form validator builds its fields from such copies: called by hand, it checks a field of
+that name like any other. A key named `__proto__` is left out of the copy; before, its value became the
+prototype of the copy. A `Date`, a `RegExp`, a `Buffer`, a class
+instance and an object without a prototype are still returned as they are. See
+[`JSON.clone(obj)`](/globals/prototypes#jsoncloneobj).
+
+**What to check:** code that changes the object returned by `JSON.clone()` and expects the original
+to change too. That was never the documented result; it happened only for an object with such a field.
+Such an object is now copied in depth like any other, so one that refers to itself throws a `RangeError`.
+An object that inherits from an array without being one is now copied as a plain object.
+
+Restart your bundles, and re-bake the ones that serve `gina.min.js`.
+
+### Security — a nested field name names a key of the data (bundle restart and re-bake)
+
+A bracket name (`a[b]=1`) in a body, a query string or a multipart text field is now nested through
+the own keys of the data only. A segment that names a member every object inherits, such as `count` or
+`toString`, is an ordinary key: `count[min]=1` gives `{ count: { min: '1' } }`, where the field was lost
+before. A number or a boolean takes no nested field.
+
+**What to check:** nothing, unless a form of yours sends a field such as `count[min]`: the action now
+receives it, and the object that holds it has its own `count`, so `obj.count()` does not work on it.
+
+Restart your bundles, and **re-bake** the ones that serve the browser validator (`gina bundle:build`).
+
+### Security — the server form validator writes into a list only at a slot it holds (bundle restart)
+
+The server form validator writes the outcome of a field sent as `a[b]` back into the data. In a list, it now does
+so only at a slot that the list holds: never its `length`, never a slot past its end.
+
+**What to check:** a JSON body that sends the elements of a list both ways, `"p[0]"` and then `"p": []`: the first
+is no longer put back into the list. A form body is not concerned: its names are nested before the validator runs.
+
+Restart your bundles.
+
+### Security — `isString` refuses an object or a list (bundle restart and re-bake)
+
+Up to 0.7.17, [`isString`](/reference/validation-rules#isstring), and so a `dto.string()` field, answered
+valid for any value that was not a string, and applied no length bound to it: a JSON structure, a field
+sent as `name[key]`, or a form value that is itself JSON reached the action as an object or a list. Such a
+value now fails with *Must be a string*: a 422 on a DTO route, and a route requirement skips the route.
+`isEmail`, `isJsonWebToken` and `isBic` refuse a list of one element, which they read as its text.
+
+**What to check:** a rule set whose `isString` field is sent as a list (`tags[]`, `phone[0]`) or as nested
+fields under that name; the name of a staged upload (`doc`) is one, because the server receives
+`doc[name]`, `doc[size]` and so on: remove `isString` from it, and leave the name out of a DTO. A number or a boolean still passes, with no length bound: check its type in the
+action.
+
+Restart your bundles, and **re-bake** the ones that serve the browser validator (`gina bundle:build`).
+
+### Security — a DTO field is sent under its own name only (bundle restart)
+
+On a route that declares a [DTO](/guides/dtos), a JSON body, or the query of a `DELETE`, that names a declared
+field with brackets, such as `nick[x]` for a field `nick`, is now refused with a 422 whose `fields` holds that
+name. Such a name was nested into the field after its rules had run. In a form body the name is nested first,
+and the field's own rule answers. An undeclared nested field still passes.
+
+**What to check:** a client that sends a declared field as `name[key]`. With a rules object that your action
+passes to the validator, nothing changes yet: check the type of the field in the action.
+
+Restart your bundles.
+
+### Security — a field name holds at most 64 `[` (bundle restart and re-bake)
+
+A field name with more than 64 `[` in a body, a query string or a multipart text field is now ignored, and the
+other fields are kept. The browser validator does the same with the forms it sends. A JSON body is not concerned by
+the depth of its objects, only by its field names.
+
+**What to check:** nothing, unless a form of yours nests a field more than 64 levels deep.
+
+Restart your bundles, and **re-bake** the ones that serve the browser validator (`gina bundle:build`).
+
+### Security — a static URL is recognised by the text of its first folder (bundle restart)
+
+A URL that ends with a known extension is a static file when it starts with its own first folder. That
+folder name is now compared as text. One that holds a character such as `(`, `[`, `+`, `*`, `^`, `$` or `|`
+is handled like any other: `/c++/app.js` and `/(x)/y.js` are static files, answered 404 when there is no such file.
+
+**What to check:** a route of yours whose URL has such a character in its first folder **and** ends with a
+file extension, such as `/a+b/data.json` or `/(group)/x.json`: like `/api/data.json`, it is now answered as a
+static file, with a 404 when there is none. Leave the extension out of such a route, or the character out of its
+first folder.
+
+Restart your bundles.
+
+### Security — `lib/merge` reads a long list once (bundle restart and re-bake)
+
+[`merge()`](/api/merge) reads each list once when it merges two long lists. Every result, its order and
+the identity of its elements are the same as before.
+
+**What to check:** nothing.
+
+Restart your bundles, and **re-bake** the ones that serve the browser library (`gina bundle:build`).
+
+### Security — the ending of a URL, the `Origin` and the `Range` are read once (bundle restart)
+
+The expressions that read the ending of a URL, the `Origin` header (with
+[`access-control-allow-origin`](/reference/settings#cors) set to an empty value) and the `Range` header
+([`self.serveFromStorage()`](/guides/storage)) read each character once. They accept the same texts as before.
+
+**What to check:** nothing.
+
+Restart your bundles.
+
+### Security — `trim`, `is` and `isJsonWebToken` read a value once (bundle restart and re-bake)
+
+The [`trim`](/reference/validation-rules#trim) rule, an [`is`](/reference/validation-rules#is) condition and
+[`isJsonWebToken`](/reference/validation-rules#isjsonwebtoken) read a value once, and so do the filters of
+`lib/collection`. Every verdict and every
+trimmed value is the same as before.
+
+**What to check:** nothing.
+
+Restart your bundles, and **re-bake** the ones that serve the browser validator (`gina bundle:build`).
+
+### Security — a rule reaches a nested field at most 64 levels deep (bundle restart)
+
+On the server, a [validation rule](/reference/validation-rules) on a field of a nested object
+(`address[city]`) now applies to a field at most 64 levels below its top-level field, and under a dotted name
+of at most 1,024 characters. A rule on any other nested field has no effect. The data is not cut: your action receives it whole.
+
+**What to check:** nothing, unless a rule of yours names a field more than 64 levels deep: check that field in the action.
+
+Restart your bundles.
+
+### Fixed — `gina.session.timeout` counts from the page's own load (bundle restart and re-bake)
+
+In the browser, `gina.session.timeout` is the time that the session has left. Up to 0.7.17 it compared a
+date of the server with the visitor's clock: on a computer whose clock is ahead it could be negative, and for a
+session without a `lastModified` it was `null`. A page that gives it to `setTimeout()` ran its « session
+ended » code at once. The server now sends what is left when it renders the page
+(`page.data.session.remaining`, in milliseconds), and the page counts down from there.
+
+**What changes:** the value is never negative (`0` once the session has ended), never above 2147483647 (the
+longest delay a timer takes), and `null` only on a page without a session block: no session, or a session cookie
+without an expiry. `gina.session.expiresAt` is now set
+for a session without a `lastModified` too.
+
+**What to check:** code that compares `gina.session.timeout` with a negative number to find an ended session
+(use `=== 0`, and test `null` first), or that takes `null` for « no date ». A page shown again from a stored copy
+now counts from its own load, and an action's own `session.remaining` would replace gina's: see
+[The session in the page](/guides/sessions#session-in-the-page).
+
+**Going back to 0.7.17** with the render cache on: delete the `.gina-layout-cache` folder of the bundle's templates
+before the start, or `gina.session.timeout` is `null` on every page.
+
+Restart your bundles, and **re-bake** the ones that serve `gina.min.js` (`gina bundle:build`).
+
 ---
 
 ## 0.7.16 → 0.7.17
