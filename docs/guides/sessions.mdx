@@ -431,6 +431,14 @@ store reported the delete as `DocumentNotFoundError`, so the login answered
 gina ships; any other error still fails.
 :::
 
+:::note A database error fails the request, it does not sign the visitor out (since 0.7.18)
+With driver 4.x, only a session that is not stored counts as absent. Any other error of the
+database, a timeout or a lost connection, reaches your error handler: the request answers `500`,
+and the visitor is still signed in on the next one. Before 0.7.18 the visitor got a new, empty
+session, and stayed signed out once a page had written in it. The other stores already failed
+the request.
+:::
+
 :::caution `length()`, `clear()`, `all()` not implemented
 The CouchbaseStore exposes `get` / `set` / `destroy` / `touch` only.
 express-session does not call the others on the request path — they're used by

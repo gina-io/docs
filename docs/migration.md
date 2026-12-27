@@ -252,6 +252,24 @@ before the start, or `gina.session.timeout` is `null` on every page.
 
 Restart your bundles, and **re-bake** the ones that serve `gina.min.js` (`gina bundle:build`).
 
+### Fixed — a database error no longer signs a visitor out of a Couchbase session (bundle restart)
+
+This concerns bundles that keep their sessions in Couchbase with driver 4.x. Up to 0.7.17 the store reported
+every error of the driver as « no session found ». When the database timed out or the connection was lost while
+a session was read, `express-session` made a new, empty session: the page was served to an anonymous visitor,
+nothing was logged, and once a page had written in that session the visitor stayed signed out after the database
+was back. Only a session that is not stored counts as absent now.
+
+**What changes:** a request that carries a session cookie answers `500`, through your error handler, while the
+session cannot be read. The visitor is still signed in once the database answers again. The Redis, SQLite, MongoDB
+and ScyllaDB stores already did this.
+
+**What to check:** the page that your bundle shows for a `500`. During an outage of the database, a visitor who
+has a session sees it on every page that runs the session middleware, public pages included.
+
+Restart your bundles; `gina.min.js` does not change for this one. See
+[Sessions](/guides/sessions#configuring-the-store).
+
 ---
 
 ## 0.7.16 → 0.7.17
