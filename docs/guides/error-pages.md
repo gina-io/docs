@@ -65,7 +65,10 @@ this.home = function(req, res) {
 ```html
 <!DOCTYPE html>
 <html>
-<head><title>{{ page.data.title }} ({{ page.data.status }})</title></head>
+<head>
+    <title>{{ page.data.title }} ({{ page.data.status }})</title>
+    {{ page.view.stylesheets | safe }}
+</head>
 <body>
     <h1>{{ page.data.status }} — {{ page.data.title }}</h1>
     <p>{{ page.data.message }}</p>
@@ -86,9 +89,14 @@ The same template works unchanged under both engines (`render.engine:
 "swig"` or `"nunjucks"`): read the error fields via **`page.data.*`**, which
 both engines expose. Nunjucks additionally exposes the same fields at the top
 level (`{{ status }}`), but swig does not — `page.data.*` is the portable
-form. As with any rendered view, the framework injects the bundle's
-stylesheet and script assets into the page's `<head>`, so your error page is
-styled like the rest of the bundle.
+form.
+
+An error page that is a whole document, like this one, prints the bundle's
+stylesheets itself: that is the `{{ page.view.stylesheets | safe }}` line. Under
+swig, nothing is added to such a page for you. To get the bundle's scripts as well,
+make the page extend one of your layouts: the framework then adds both, as in any
+rendered view. Nunjucks also adds both to a whole document, and does not repeat what
+the page already prints.
 
 ## What the template receives
 
