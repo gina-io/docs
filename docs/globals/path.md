@@ -49,7 +49,8 @@ Returns the path as a platform-appropriate string.
 
 #### `.toArray()`
 
-Splits the path into segments and returns an array with helper accessors:
+Splits the path into segments, on `/` only, and returns an array with helper
+accessors (until 0.7.17, a `,` or a `;` in a folder name split it too):
 
 ```js
 var parts = new _('/a/b/c').toArray();

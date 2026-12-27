@@ -217,6 +217,13 @@ each host, prefix and culture a page was stored for (since 0.7.14; see
 *Each host and language has its own cached page* under
 [Quick start](#quick-start)).
 
+`${url}` is the request URL, its query included, with `index` added after a
+trailing slash. Since 0.7.18, a URL that cannot be a file name as it is gets
+`/~` followed by 64 hexadecimal characters (its SHA-256) in the same folder,
+and is cached like any other. That is a URL with a `.` or `..` segment, `//`,
+a back-slash, a `,` or `;` before a `/`, a last segment `index`, or more than
+240 bytes.
+
 When an entry expires or is invalidated the cached file is deleted
 automatically.
 

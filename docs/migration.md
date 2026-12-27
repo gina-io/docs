@@ -19,6 +19,47 @@ upward to the target version.
 
 ---
 
+## 0.7.17 → 0.7.18
+
+### Security — the `fs` output cache gives each URL a file of its own (bundle restart)
+
+The `fs` output cache named a page's file after the request URL as the client sent it, its query
+included. A URL that cannot be a file name as it is did not always get its own file, and a URL too
+long for a file name was never cached. Such a URL is now stored under a SHA-256 name in the same
+folder, and is cached like any other: a URL with a `.` or `..` segment, `//`, a back-slash, a `,`
+or `;` before a `/`, a last segment `index`, or more than 240 bytes. An ordinary URL keeps its
+file name (see [`fs`](/guides/caching#fs-file-system)).
+
+**What to check:** nothing if no route has `"type": "fs"` in its `cache` (or in the `cache` block of
+`settings.json`); `memory`, the default, and `redis` write no file. Otherwise, restart each bundle
+after upgrading. If you set `GINA_CACHE_NAMESPACE` to a value that does not change with the release,
+run `gina cache:clear @<project>` once too: the files stored by an earlier version would be read
+until they expire.
+
+### Security — the names of the data a redirect carries are read in one pass (bundle restart)
+
+`self.redirect()` carries the request's data to its target and leaves out the fields named like a
+credential. To compare a name with its list, gina splits it into words. That split now takes one pass over the
+name; the time it took grew faster than the length of the name. The same names are matched, so the same fields travel.
+
+**What to check:** restart each bundle after upgrading. Nothing else changes.
+
+### Fixed — a folder whose name holds a `,` or a `;` is used as it is (bundle restart)
+
+Gina's path helper cut a path at `,` and `;`, so `new _('/srv/a,b').mkdirSync()` made the folder
+`/srv/a/b` and reported a success. On the command line, `gina project:add @myproject --path=/srv/a,b/`
+(with the trailing slash that the shell adds when it completes a folder name) registered `/srv/a/b`,
+and `gina project:remove @myproject --force` then deleted that folder. A path is now split on `/` only,
+in `toArray()` too.
+
+**What to check:** if the folder of a project, or a folder above it, holds a `,` or a `;`, compare its
+path in `gina project:list --more` with the real one. A wrong path stays registered after the upgrade:
+correct the project's `path` in `~/.gina/projects.json` before you run any `project:` command on it.
+Then run `gina framework:restart`, because a framework already running keeps its old code and it is
+the one that starts your bundles, and restart each bundle.
+
+---
+
 ## 0.7.16 → 0.7.17
 
 ### Security — the JSZip copy behind `lib/archiver` moves to 3.10.2, and `decompress()` checks every name first (bundle restart)
