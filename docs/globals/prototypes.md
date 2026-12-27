@@ -124,7 +124,7 @@ All [Date Format](./date-format.md) methods are attached to `Date.prototype`:
 var d = new Date();
 
 d.format('isoDate');                      // → '2025-06-15'
-d.format('shortDate2');                   // → '15/06/2025'
+d.format('shortDate2');                   // → '06/15/2025'
 d.countDaysTo(new Date('2026-01-01'));
 d.getDaysTo(new Date('2026-01-01'), 'isoDate');
 d.getDaysInMonth();
