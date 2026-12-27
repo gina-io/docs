@@ -52,23 +52,30 @@ dateFormat.format(now, 'UTC:isoDate');    // UTC output
 |-----------|---------|---------------|
 | `default` | `ddd mmm dd yyyy HH:MM:ss` | `Sun Jun 15 2025 14:30:00` |
 | `shortDate` | `m/d/yy` | `6/15/25` |
-| `shortDate2` | `dd/mm/yyyy` | `15/06/2025` |
+| `shortDate2` | `mm/dd/yyyy` | `06/15/2025` |
 | `mediumDate` | `mmm d, yyyy` | `Jun 15, 2025` |
 | `longDate` | `mmmm d, yyyy` | `June 15, 2025` |
 | `fullDate` | `dddd, mmmm d, yyyy` | `Sunday, June 15, 2025` |
-| `cookieDate` | `ddd, dd mmm yyyy HH:MM:ss Z` | RFC 2822 cookie format |
-| `logger` | `HH:MM:ss.l` | `14:30:00.123` |
+| `logger` | `yyyy mmm dd HH:MM:ss` | `2025 Jun 15 14:30:00` |
 | `shortTime` | `h:MM TT` | `2:30 PM` |
-| `shortTime2` | `HH:MM` | `14:30` |
+| `shortTime2` | `h:MM` | `2:30` |
 | `mediumTime` | `h:MM:ss TT` | `2:30:00 PM` |
-| `mediumTime2` | `HH:MM:ss` | `14:30:00` |
-| `longTime` | `h:MM:ss TT Z` | `2:30:00 PM +0100` |
-| `longTime2` | `HH:MM:ss Z` | `14:30:00 +0100` |
+| `mediumTime2` | `h:MM:ss` | `2:30:00` |
+| `longTime` | `h:MM:ss TT Z` | `2:30:00 PM GMT+0100` |
+| `longTime2` | `h:MM:ss TT` | `2:30:00 PM` |
 | `isoDate` | `yyyy-mm-dd` | `2025-06-15` |
 | `isoTime` | `HH:MM:ss` | `14:30:00` |
+| `shortIsoTime` | `HH:MM` | `14:30` |
+| `longIsoTime` | `HH:MM:ss TT` | `14:30:00 PM` |
 | `isoDateTime` | `yyyy-mm-dd'T'HH:MM:ss` | `2025-06-15T14:30:00` |
+| `longIsoDateTime` | `yyyy-mm-dd'T'HH:MM:ss.L` | `2025-06-15T14:30:00.123` |
 | `isoUtcDateTime` | `UTC:yyyy-mm-dd'T'HH:MM:ss'Z'` | `2025-06-15T13:30:00Z` |
 | `concatenatedDate` | `yyyymmdd` | `20250615` |
+
+The examples are in English. With the `fr` locale, the masks `shortDate`, `shortDate2`, `mediumDate`,
+`longDate` and `fullDate` put the day first: `shortDate2` is then `dd/mm/yyyy`.
+
+For the date of a cookie or of an HTTP header, use the standard `date.toUTCString()`.
 
 ---
 
