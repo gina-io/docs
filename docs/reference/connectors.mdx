@@ -143,9 +143,11 @@ built-in connector type. The fallback needs gina 0.7.5 or later; the examples be
 
 ### Couchbase
 
-Gina ships with built-in connectors for Couchbase SDK v3 and v4. The correct
-version is selected automatically based on the `couchbase` npm package installed in your
-project. Both SDK versions share the same `connectors.json` schema.
+Gina ships with built-in connectors for Couchbase SDK v3 and v4. It picks one from the
+version that your project's `package.json` gives for `couchbase`, under `dependencies`: the
+first number of the range, so `^4.6.1` takes the v4 connector. The installed package is not
+looked at, so the two must match. Without that entry (none, or one under `devDependencies`),
+the v3 connector is used. Both SDK versions share the same `connectors.json` schema.
 
 Use Couchbase when your application requires N1QL queries, document-level scope
 isolation across environments, or multi-node cluster failover.
