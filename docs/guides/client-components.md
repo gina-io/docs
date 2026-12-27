@@ -367,7 +367,7 @@ In development, the [Inspector](/guides/inspector)'s **View tab** carries a comp
 
 The conventions are CSP-clean under a strict, nonce'd policy with no `'unsafe-inline'`:
 
-- Definitions are **external files** — under a nonce'd `script-src`, the `<script src>` tag the framework emits for your `javascripts` entries carries the policy's nonce when you use the [Csp plugin](/guides/csp)'s `useNonce`.
+- Definitions are **external files** — allow their origin in `script-src`, `'self'` for the files of your bundle. The `<script src>` tags that Gina writes for your `javascripts` entries, and for its own files, carry no nonce: the [Csp plugin](/guides/csp)'s `useNonce` covers the inline scripts only. So a `script-src` with a nonce and no `'self'` blocks them, and so does `'strict-dynamic'`, under which browsers ignore `'self'`.
 - Light-DOM components ride the bundle's normal **external stylesheets** (`style-src 'self'`) — no inline styles needed. The rare shadow-DOM case uses constructable stylesheets (`new CSSStyleSheet()` + `adoptedStyleSheets`), which CSP does not gate.
 
 The reference component's e2e coverage asserts exactly this: hydration and styling under a real nonce'd `Content-Security-Policy` header with zero component-caused violations.
