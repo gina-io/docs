@@ -27,8 +27,9 @@ client-side.
 
 :::caution The attribute you may have seen is the old one
 `data-gina-popin-name` and `data-gina-popin-url` are **deprecated**. They still
-work — Gina maps them onto the current path — but each emits a one-time console
-warning, and they behave differently in ways that matter. The current attributes
+work, on an older open path, and they behave differently in ways that matter. Do
+not wait for a warning: the console names one of them only when it sits on the same
+element as a current attribute. The current attributes
 are `data-gina-dialog` and `data-gina-dialog-src`. See
 [Migrating from the legacy attributes](#migrating-from-the-legacy-attributes).
 :::
@@ -678,8 +679,8 @@ its own popins did not start and `new Popin()` failed on the parent's container.
 | `data-gina-popin-name="X"` | `data-gina-dialog="X"` |
 | `data-gina-popin-url="/u"` | `data-gina-dialog-src="/u"` |
 
-Both still work and emit one console warning each per page. Three differences
-matter when you convert:
+Both still work. A trigger that carries only legacy attributes gives no warning, so
+search your templates for the two names. Three differences matter when you convert:
 
 - **Modal mode.** A legacy trigger is always modal; the current API defaults to
   non-modal. If you rely on modal behaviour, add `data-gina-dialog-modal` when
