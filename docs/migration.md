@@ -58,6 +58,30 @@ correct the project's `path` in `~/.gina/projects.json` before you run any `proj
 Then run `gina framework:restart`, because a framework already running keeps its old code and it is
 the one that starts your bundles, and restart each bundle.
 
+### Security — a very high index in a field name no longer builds a list of that length (behaviour change, bundle restart and re-bake)
+
+`a[9999999]=1` in a form body, a query string or a multipart field built a list of 10,000,000
+slots with one in use.
+
+Since 0.7.18 one input may open at most 1,000 empty list slots, counted in the order of its fields. Past that, an index is a key and
+its level an object: `a[9999999]=1` gives `{ a: { 9999999: '1' } }`. An index written with a
+leading zero (`a[01]`) is a key too. A list sent in ascending order from 0 is unchanged,
+whatever its length. The same rule applies to request bodies, query strings,
+multipart text fields, `formatDataFromString()` and the forms that the browser validator sends.
+See [How far an index can reach](/globals/data#how-far-an-index-can-reach).
+
+**What to check:**
+
+- A form that writes a number of its own in the brackets, a record id for example
+  (`units[1042][name]`): above 1,000, `units` now arrives as an object keyed by those numbers,
+  not as a list. Read it with `Object.keys()`.
+- Several lists with gaps in one form: their empty slots add up.
+- Code that sends the rows of a list highest index first: send them in ascending order when the
+  list can hold more than 1,000 rows.
+
+Restart your bundles: that alone protects the server. **Re-bake** the bundles that serve the
+browser validator (`gina bundle:build`), so that a form nests the same way in the browser.
+
 ---
 
 ## 0.7.16 → 0.7.17

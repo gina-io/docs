@@ -127,6 +127,30 @@ strings, multipart text fields and the forms the browser validator sends.
 *Since 0.7.5; before, a name that came after the indexes replaced the first
 element with `{}` and was itself lost when the data was serialized.*
 
+#### How far an index can reach
+
+A list may start late or skip an index: `a[1]=b&a[3]=c` gives a list of four slots,
+two of them empty. The whole input, a request body, a query string or a form, may open
+**1,000 empty slots in all**, counted in the order of the fields. Past that, an index is
+a key and its level is an object:
+
+| Input | Result |
+|---|---|
+| `a[1]=b&a[3]=c` | a list of 4 slots: `b` at index 1, `c` at index 3 |
+| `a[1000]=x` | a list of 1,001 slots, 1,000 of them empty |
+| `a[1001]=x` | `{ a: { 1001: 'x' } }` |
+| `a[0]=x&a[5000]=y` | `{ a: { 0: 'x', 5000: 'y' } }` |
+| `a[1000]=x&b[1]=y` | a list for `a`, which opens every slot; `b` is `{ 1: 'y' }` |
+| `a[01]=x` | `{ a: { '01': 'x' } }`: with a leading zero it is a name |
+
+A slot that is filled later no longer counts, so a list sent in ascending order from 0
+can be of any length. A list sent highest index first is an object when its first index
+is above 1,000. To key rows by an id, use a name that cannot be
+read as an index (`units[id-1042]`), or read the level with `Object.keys()`, which works
+on a list and on an object.
+
+*Since 0.7.18; before, `a[9999999]=1` built a list of 10,000,000 slots.*
+
 ### Examples
 
 ```js
