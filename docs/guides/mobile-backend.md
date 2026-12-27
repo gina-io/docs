@@ -264,7 +264,6 @@ Authentication middleware that protects private routes:
 ```js
 // src/api/middlewares/auth/index.js
 function Auth() {}
-Auth = inherits(Auth, SuperController);
 
 Auth.prototype.check = function(req, res, next, done) {
     var self = this;
@@ -278,7 +277,8 @@ Auth.prototype.check = function(req, res, next, done) {
 module.exports = Auth;
 ```
 
-Apply it per-route in `routing.json`:
+The framework gives the instance the controller methods it calls, such as `throwError`: there is
+nothing to inherit from. Apply it per-route in `routing.json`:
 
 ```json
 {
@@ -304,10 +304,13 @@ Auth.prototype.check = function(req, res, next, done) {
         self.throwError(res, 401, 'Invalid or missing token');
         return;
     }
-    req.session.user = decodeToken(token);
+    req.user = decodeToken(token);
     done(req, res, next);
 };
 ```
+
+The user goes on `req.user`, because a stateless request has no `req.session`. The route keys `requireAuth`
+and `roles` read `req.session.user`: they do not see this user, so check its roles in the middleware.
 
 ---
 
@@ -324,7 +327,6 @@ Cross-origin requests from mobile web views (Expo Web, Capacitor) or browser-bas
 ```js
 // src/api/middlewares/cors/index.js
 function Cors() {}
-Cors = inherits(Cors, SuperController);
 
 Cors.prototype.handle = function(req, res, next, done) {
     var origin = req.headers['origin'] || '*';
