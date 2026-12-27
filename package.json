@@ -67,7 +67,7 @@
     "shell-quote": "^1.11.0",
     "@babel/plugin-transform-modules-systemjs": "7.29.4",
     "undici": "^7.29.1",
-    "ws": "^8.23.0",
+    "ws": "^8.23.4",
     "http-proxy-middleware": "^3.0.11",
     "webpack-dev-server": "^5.2.6",
     "launch-editor": "^2.14.2",
@@ -84,22 +84,22 @@
       "path-to-regexp": "0.1.13"
     },
     "postcss-calc": {
-      "postcss-selector-parser": "^7.1.6"
+      "postcss-selector-parser": "^7.1.8"
     },
     "postcss-discard-unused": {
-      "postcss-selector-parser": "^7.1.6"
+      "postcss-selector-parser": "^7.1.8"
     },
     "postcss-merge-rules": {
-      "postcss-selector-parser": "^7.1.6"
+      "postcss-selector-parser": "^7.1.8"
     },
     "postcss-minify-selectors": {
-      "postcss-selector-parser": "^7.1.6"
+      "postcss-selector-parser": "^7.1.8"
     },
     "postcss-unique-selectors": {
-      "postcss-selector-parser": "^7.1.6"
+      "postcss-selector-parser": "^7.1.8"
     },
     "stylehacks": {
-      "postcss-selector-parser": "^7.1.6"
+      "postcss-selector-parser": "^7.1.8"
     }
   }
 }
