@@ -753,6 +753,13 @@ two rules:
 
 Two requests that both change the session still end with the copy of the last one.
 
+**A slow request can bring back the session cookie from before a login.** `req.login()` gives the session
+a new id. A request that loaded the previous one and ends after the login still sends the previous id in its
+`Set-Cookie` header, in two cases: the session middleware has `rolling: true`, or the cookie has an expiry and
+that request changed the session. The record of that id is gone, so the visitor's next request is anonymous.
+`express-session` decides this without asking the store, so it happens with every store. If a page sends
+requests in the background, stop them before it submits the login form.
+
 *Fixed in 0.7.17:* the record was created again, and the old session id was valid until it expired: with
 Couchbase and ScyllaDB after any request, with MongoDB, Redis and SQLite after one that changed its session.
 A request that changed nothing also overwrote what another one had saved, except with Redis and SQLite. With
