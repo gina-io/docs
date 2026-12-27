@@ -162,8 +162,10 @@ this is resolved; swig — the default engine — is the fully working path.
 <a href="{{ 'home' | getUrl }}">Home</a>
 <a href="{{ 'users-edit' | getUrl({ id: user.id }) }}">Edit user</a>
 <p>{{ post.body | nl2br | safe }}</p>
-<time>{{ event.startDate | addDays(7) | date('Y-m-d') }}</time>
+<time>{{ event.startDate | addDays(7) }}</time>
 ```
+
+Nunjucks has no `date` filter, and Gina adds none on this engine: register one to format a date.
 
 To register **your own** filters on top, grab the cached environment and call `env.addFilter()` — e.g. once at bundle boot or inside a controller action:
 
