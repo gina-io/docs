@@ -144,6 +144,18 @@ warning), as gina's other JSON files may. A file that is still not JSON stops
 With 3 bundles, 2 envs, and the default protocols/schemes this allocates
 **18 ports**: 6 for `http/1.1+http`, 6 for `http/1.1+https`, 6 for `http/2.0+https`.
 
+The groups are filled in that order; inside a group, the ports go bundle by bundle, then environment by
+environment. With one bundle and the defaults:
+
+| | `dev` | `prod` |
+|---|---|---|
+| `http/1.1` + `http` | 3100 | 3101 |
+| `http/1.1` + `https` | 3102 | 3103 |
+| `http/2.0` + `https` (default) | 3104 | 3105 |
+
+So a bundle does not listen on `GINA_PORT_START` itself, unless it is the first one, in the first environment, over
+`http/1.1` + `http`. After `gina-init`, `~/.gina/ports.json` gives the port to expose.
+
 ---
 
 ## `gina-container` — foreground bundle launcher
@@ -324,13 +336,13 @@ WORKDIR /app
 #  && gina bundle:add api @myproject --import
 
 # Bootstrap ~/.gina/ — runs once at build time, no socket server required.
-# Port 3100 maps to api@myproject/dev (GINA_DEF_ENV=dev).
+# Port 3104 maps to api@myproject/dev over http/2.0 and https (see "Port allocation").
 # For a separate production image, set all three here, and build the release
 # after gina-init, because outside the development environment the launcher
 # starts the built release, not the sources:
 #   GINA_DEF_ENV=prod  GINA_DEV_ENV=dev  GINA_DEF_SCOPE=production
 #   RUN gina-init && gina bundle:build api @myproject --env=prod --scope=production
-# The production port is not 3100: read it in ~/.gina/ports.json for EXPOSE.
+# The production port is then 3105: use it in EXPOSE.
 ENV GINA_PROJECT_NAME=myproject \
     GINA_BUNDLES=api \
     GINA_PROJECT_PATH=/app \
@@ -340,7 +352,7 @@ ENV GINA_PROJECT_NAME=myproject \
 
 RUN gina-init
 
-EXPOSE 3100
+EXPOSE 3104
 
 CMD ["gina-container", "api", "@myproject"]
 ```
@@ -446,7 +458,8 @@ spec:
     - name: api
       image: myregistry/myproject-api:latest
       ports:
-        - containerPort: 3100
+        # api@myproject/prod over http/2.0 and https, with two bundles (see "Port allocation")
+        - containerPort: 3109
       env:
         # gina-init — bootstrap
         - name: GINA_PROJECT_NAME
@@ -514,7 +527,8 @@ spec:
             - configMapRef:
                 name: myproject-gina-config
           ports:
-            - containerPort: 3100
+            # api@myproject/prod over http/2.0 and https, with one bundle (see "Port allocation")
+            - containerPort: 3105
 ```
 
 :::caution `replicas: 3` needs shared state first
@@ -547,7 +561,7 @@ in Kubernetes the answer is the platform's own: give each service its normal
   "prod": {
     "myproject/api": {
       "host": "myproject-api.default.svc.cluster.local",
-      "port": 3100
+      "port": 3105
     }
   }
 }
@@ -994,7 +1008,7 @@ spec:
                   name: myproject-secrets
                   key: redis-password
           ports:
-            - containerPort: 3100
+            - containerPort: 3105
           lifecycle:
             preStop:
               exec:

@@ -246,7 +246,7 @@ var csp = require('gina').plugins.Csp({
 // → Content-Security-Policy: script-src 'self' 'nonce-<base64>'
 ```
 
-When enabled, the `Csp` middleware generates a fresh cryptographically-random nonce per response (`crypto.randomBytes(16).toString('base64')` — 128 bits, the W3C CSP Level 3 entropy floor), appends `'nonce-<value>'` to the `script-src` directive (falling back to `default-src` when `script-src` is absent), and stamps the value on the request so the renderer can mirror it onto every framework-injected inline `<script>`. No application template changes are required — the framework injection sites (the `onGinaLoaded` runtime bootstrap, plus the dev-only Inspector blocks) carry the matching `nonce="<value>"` attribute automatically.
+When enabled, the `Csp` middleware generates a fresh cryptographically-random nonce per response (`crypto.randomBytes(16).toString('base64')` — 128 bits, the W3C CSP Level 3 entropy floor), appends `'nonce-<value>'` to the `script-src` directive (falling back to `default-src` when `script-src` is absent), and stamps the value on the request so the renderer can mirror it onto every framework-injected inline `<script>`. No application template changes are required — the framework injection sites (the `onGinaLoaded` runtime bootstrap, plus the dev-only Inspector blocks) carry the matching `nonce="<value>"` attribute automatically. In dev mode, the status bar that Gina adds to a page also holds an inline `<style>` with no nonce: a strict `style-src` reports it there, and never in production.
 
 ```mermaid
 sequenceDiagram
