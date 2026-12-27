@@ -72,7 +72,7 @@ Gina ships with [Swig](/templating/swig) as the default template engine — see 
 Templates live in `src/<bundle>/templates/`. The full path for a content template is:
 
 ```
-src/<bundle>/templates/html/content/<namespace>/<route-name>.html
+src/<bundle>/templates/html/<namespace>/<route-name>.html
 ```
 
 - `<namespace>` — the `namespace` field in `routing.json`

@@ -28,7 +28,7 @@ A project:
 | Command | Description |
 |---------|-------------|
 | `gina project:add @name --path=<path>` | Register a new project |
-| `gina project:rm @name` | Unregister a project |
+| `gina project:rm @name` | Unregister a project; it asks whether to delete the source files too (`--force` deletes them without asking) |
 | `gina project:build @name --env=<env>` | Build the project for a given environment |
 
 ---

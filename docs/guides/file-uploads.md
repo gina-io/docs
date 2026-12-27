@@ -87,8 +87,9 @@ and, on POST, PUT and PATCH, on the method slot (`req.post` / `req.put` /
 `curl`, the gina client). Values are kept **verbatim** (no url-decoding, no
 `"true"`/`"false"`/`"on"`/`"null"` coercion — the same contract as
 `application/json` bodies), bracket-notation names are nested
-(`item[0][id]` → `{ item: [ { id: "…" } ] }`), and a duplicated plain name
-keeps its last value. The capture is capped by two `upload` settings —
+(`item[0][id]` → `{ item: [ { id: "…" } ] }`; a very high index is
+[a key, not a list index](/globals/data#how-far-an-index-can-reach)), and a duplicated
+plain name keeps its last value. The capture is capped by two `upload` settings —
 [`maxTextFields` and `maxTextFieldSize`](#configuring-uploads) — and a request
 that breaches either is rejected with **HTTP 400** rather than silently losing
 data. *New in 0.5.16 — earlier versions drop non-file parts entirely, leaving

@@ -818,10 +818,9 @@ myapp.start();
 Couchbase documents carry their TTL in document metadata. Every `set()` writes
 the session with the resolved TTL, and the server reaps the document
 server-side once it elapses. `touch()` reads the document and writes it back with a
-fresh TTL, and re-stamps `lastModified` on every call. That stamp is the origin the
-client-side session countdown measures from, so it has to track each expiry
-extension — throttling it would freeze the countdown's starting point while the
-document itself kept being extended.
+fresh TTL, and re-stamps `lastModified` on every call, so the stamp follows each expiry
+extension. Up to 0.7.17 the [countdown in the page](/guides/sessions#session-in-the-page) measured
+from that stamp; since 0.7.18 it counts from the time left when the page was rendered.
 
 | Express-session method | Couchbase operation |
 |---|---|

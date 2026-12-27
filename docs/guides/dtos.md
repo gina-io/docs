@@ -137,7 +137,7 @@ this.createUser = function (req, res, next) {
 ```
 
 :::caution `additionalProperties: false` documents — it does not gate
-A DTO advertises `additionalProperties: false` in its JSON Schema by default (`.passthrough()` flips it), and that statement flows into OpenAPI/MCP. At **runtime**, undeclared keys are deliberately **passed through, never stripped and never rejected** — URL params arrive merged alongside the body, so rejecting undeclared keys would break every parameterised route. If you need a strict object, read `req.dto`.
+A DTO advertises `additionalProperties: false` in its JSON Schema by default (`.passthrough()` flips it), and that statement flows into OpenAPI/MCP. At **runtime**, undeclared keys are deliberately **passed through, never stripped and never rejected** — URL params arrive merged alongside the body, so rejecting undeclared keys would break every parameterised route. Three names are not passed through at the top level: a key named `__proto__` is never a field (since 0.7.18), and a key named `constructor` or `prototype` is absent from `req.<method>`. If you need a strict object, read `req.dto`.
 :::
 
 ## Response shaping

@@ -83,11 +83,26 @@ number to the template.
 
 ### `JSON.clone(obj)`
 
-Returns a deep clone of `obj`. Implemented via JSON serialise/parse.
+Returns a deep copy of `obj`: plain objects and arrays are copied, at every depth.
 
 ```js
 var copy = JSON.clone({ nested: { value: 42 } });
 ```
+
+It is not a `JSON.stringify()` / `JSON.parse()` round trip:
+
+| In `obj` | In the copy |
+|---|---|
+| a plain object, an array | a copy |
+| a `Date`, a `RegExp`, a `Buffer`, an `Error`, a class instance, an object without a prototype, a function | the same object, not a copy |
+| a field named `constructor` or `prototype` | copied like any other field |
+| a key that holds `undefined` | `null`, with a warning in the log (in the browser, `undefined`) |
+| a key named `__proto__` (`JSON.parse()` can make one) | left out |
+
+An object that refers to itself cannot be copied: the call throws a `RangeError`.
+
+*Since 0.7.18 the class of an object is read from its prototype. Before, a plain object with a
+field named `constructor` was returned as it is.*
 
 ### `JSON.escape(jsonStr)`
 

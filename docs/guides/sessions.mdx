@@ -431,6 +431,14 @@ store reported the delete as `DocumentNotFoundError`, so the login answered
 gina ships; any other error still fails.
 :::
 
+:::note A database error fails the request, it does not sign the visitor out (since 0.7.18)
+With driver 4.x, only a session that is not stored counts as absent. Any other error of the
+database, a timeout or a lost connection, reaches your error handler: the request answers `500`,
+and the visitor is still signed in on the next one. Before 0.7.18 the visitor got a new, empty
+session, and stayed signed out once a page had written in it. The other stores already failed
+the request.
+:::
+
 :::caution `length()`, `clear()`, `all()` not implemented
 The CouchbaseStore exposes `get` / `set` / `destroy` / `touch` only.
 express-session does not call the others on the request path — they're used by
@@ -930,6 +938,56 @@ behaves the same way, so pinning back is not a workaround. Fixed in 0.6.32. On
 earlier releases, confirm that a plain login survives one page load before
 adding a remember-me box on top of it.
 :::
+
+---
+
+## The session in the page — `gina.session` {#session-in-the-page}
+
+A page rendered for a request whose session cookie has an expiry (`maxAge`) carries a session block,
+`page.data.session`. Your templates can read it, and gina builds `gina.session` from it in the browser:
+
+| Member | Value |
+|---|---|
+| `timeout` | The milliseconds left before the session ends, counted down from the moment the page loaded. `0` once it has ended, `null` on a page without a session block (no session, or a cookie without an expiry) |
+| `expiresAt` | The same end as a `Date`, on the visitor's clock, set again each time `timeout` is read |
+| `createdAt`, `lastModified` | The session's own dates, when its store sets them |
+
+Use it to tell a visitor that the session has ended. In a page handler, which runs once gina is ready:
+
+```js title="src/web/templates/handlers/main.js"
+var timer = null;
+
+function watchSession() {
+    clearTimeout(timer);
+    var left = gina.session.timeout;
+    document.getElementById('session-ended').hidden = (left !== 0);   // a message in your page
+    if (left) { timer = setTimeout(watchSession, left); }             // null: no session block, 0: ended
+}
+
+watchSession();
+document.addEventListener('visibilitychange', watchSession);
+window.addEventListener('pageshow', watchSession);
+```
+
+- **The visitor's clock does not matter** (since 0.7.18). The server sends what is left when it renders the
+  page (`page.data.session.remaining`), and the page counts from its own load.
+- **A timer waits while the computer sleeps.** The two listeners read `timeout` again when the visitor comes
+  back to the page.
+- **`timeout` is never above 2147483647**, the longest delay a timer takes (almost 25 days). A longer session
+  is why the function above reads it again instead of ending at the first call.
+- **It covers this page only.** A request sent from the page can extend the session on the server; the
+  countdown does not move.
+- **With `rolling: true`, show a message, do not leave the page at `0`.** The countdown starts from the expiry
+  that the store returned, not from the new one that the response sets, so it can reach `0` while the session
+  goes on: early by the time since the previous request, or, with Redis and SQLite, by the time since the
+  session was last changed.
+- **A copy of the page starts again.** A page served from a [cache](/guides/caching#caching-and-sessions) or by a
+  service worker, a restored tab, or the Back button when the browser loads its stored copy, counts from its own
+  load: send `Cache-Control: no-store` with a page that shows the session.
+- **The names are gina's.** An action that passes its own `session` object to the page (`self.render({ session: … })`)
+  replaces the values it names: do not use `id`, `timeout` or `remaining` there for something else.
+
+The countdown only drives the page: the cookie and the store end the session.
 
 ---
 

@@ -48,7 +48,8 @@ This registers the project with Gina and creates the project directory at `~/Sit
 gina project:rm @myproject
 ```
 
-This removes the project from Gina's registry. It does not delete your source files.
+This removes the project from Gina's registry. It first asks whether to delete your source files
+too: answer `n` to keep them. With `--force`, it deletes them without asking.
 
 ---
 
@@ -66,9 +67,7 @@ myproject/
 
 ### env.json and hostnames
 
-Because Gina does not include a local DNS server yet, you need to update the host in `env.json` for your development environment.
-
-Open `myproject/env.json` and change the `dev` host from the generated value (e.g. `frontend-dev-local-v1.myproject.app`) to `localhost`:
+`gina bundle:add` writes a host for each environment of a bundle in `myproject/env.json`. It is `localhost`, which needs no local DNS server:
 
 ```json
 {
@@ -80,9 +79,8 @@ Open `myproject/env.json` and change the `dev` host from the generated value (e.
 }
 ```
 
-The format is `{ bundle: { environment: { ... } } }` — bundle name first, then environment.
-
-This is a temporary workaround until Gina ships its own local DNS server.
+The format is `{ bundle: { environment: { ... } } }` — bundle name first, then environment. To use a
+name of your own, change `host` and make the name resolve to your machine (in `/etc/hosts`, for example).
 
 ---
 

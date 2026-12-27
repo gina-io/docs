@@ -20,7 +20,7 @@ Most Node.js frameworks give you request routing and leave the rest to you. Gina
 
 **Multi-bundle architecture out of the box.** Running a frontend, an API, and an admin panel as separate services is a first-class concept in Gina, not an afterthought. Each bundle gets its own process, port, and lifecycle. `gina bundle:start api @myproject` is all it takes — no Docker Compose, no custom process manager.
 
-**HTTP/2 without configuration.** Gina's built-in server negotiates HTTP/2 (with HTTP/1.1 fallback), handles session multiplexing, and manages connection errors transparently. You don't configure any of it — it just works.
+**HTTP/2 built in.** Gina's own server speaks HTTP/2 with an HTTP/1.1 fallback, handles session multiplexing, and manages connection errors. A new bundle serves HTTP/1.1 over `http`; two settings and a certificate turn HTTP/2 on (see [HTTPS and HTTP/2](/guides/https)).
 
 **Structure without boilerplate overhead.** Gina enforces MVC conventions (controllers, entities, `routing.json`, templates) so every project looks the same and every developer on the team knows where to look. There is no "how should we structure this?" discussion.
 

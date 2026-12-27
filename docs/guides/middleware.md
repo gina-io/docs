@@ -305,9 +305,10 @@ Because the selection is client-driven and an unmatched id yields an empty rule
 set, treat the return value as *the rules the client asked for* — not as a gate.
 An empty rule set gives the rule engine nothing to check, so nothing is
 rejected. For re-validating a posted body on the server, see
-[Validating a submitted body in the controller](/guides/forms-and-validation#validating-a-submitted-body-in-the-controller):
-there is no built-in method that re-runs the rule engine against a request body,
-so that check belongs in your action.
+[Server-side validation](/guides/forms-and-validation#server-side-validation): a
+route that declares a DTO (`param.dto`) has its body checked before the action
+runs. No method re-runs the rule engine on demand, so any other check belongs in
+your action.
 
 ### Rendering a template from a middleware
 

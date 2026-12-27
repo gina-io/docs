@@ -1882,8 +1882,8 @@ a rule — just as you would any other submitted input.
 
 **Client-side validation is for user experience, not trust.** Anyone can bypass
 the browser and post directly to your endpoint, so the server must validate
-independently. Gina gives you one automatic server-side layer and leaves the
-rest to your controller.
+independently. Gina gives you two automatic server-side layers, the route's
+`requirements` and a DTO, and leaves the rest to your controller.
 
 ### Route requirements (automatic)
 
@@ -1927,7 +1927,28 @@ friendly "this field is wrong" response. See
 the full requirements syntax.
 :::
 
+### A DTO for the request body (automatic)
+
+A route that declares a DTO has its body checked **before the action runs**, by
+the same rule engine:
+
+```json title="config/routing.json"
+"user-create": {
+  "url": "/users",
+  "method": "POST",
+  "param": { "control": "createUser", "dto": "CreateUser" }
+}
+```
+
+A body that does not match is answered `422` with the errors per field, and the
+action does not run; a required field that the client left out fails too. The
+rules are the ones of `dtos/CreateUser.js`, not those of the form's
+`forms/rules/` file. See [DTOs](/guides/dtos).
+
 ### Validating a submitted body in the controller
+
+Use a DTO first. This section is for a check that a DTO cannot express, or for
+an error answer of your own shape.
 
 There is **no built-in controller method that re-runs the rule engine against a
 submitted body and hands you field-level errors.** When you need to re-validate
@@ -2009,6 +2030,7 @@ documented in its own chapter — see [File uploads](/guides/file-uploads).
   transform, signature, default message, and chaining gotcha.
 - [Routing → Validator requirements](/guides/routing#validator-requirements) —
   the server-side `validator::{ ... }` syntax.
+- [DTOs](/guides/dtos) — the body of a request checked before the action runs.
 - [CSRF Protection](/guides/csrf) — the plugin behind the automatic
   `X-Gina-CSRF-Token` header.
 - [Controllers](/guides/controller) — reading `req.post` / `req.put` and

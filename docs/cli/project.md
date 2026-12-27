@@ -145,11 +145,20 @@ Only the project's source `path` changes; its home directory (`~/.<project>`), p
 
 ## `project:remove`
 
-Unregister a project. Does not delete source files.
+Unregister a project, and delete its source files unless you say no.
 
 ```bash
 gina project:remove @<project>
+gina project:remove @<project> --force
 ```
+
+In a terminal, the command asks `Also remove project sources ? (Y/n)`. Answer `n` to keep the
+project's folder; `y` deletes it with everything in it.
+
+:::warning
+`--force` deletes the project's folder without asking. Without a terminal (in a script or a CI job)
+and without `--force`, the command exits with code `1` and changes nothing.
+:::
 
 ---
 
