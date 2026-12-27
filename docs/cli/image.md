@@ -77,6 +77,20 @@ The synthesized image is deliberately boring, standard OCI:
 - **Boots via `gina-init` + `gina-container`** — the foreground, daemonless launcher that forwards `SIGTERM` for graceful shutdown (Kubernetes-friendly; see the [Kubernetes & Docker guide](/guides/k8s-docker)).
 - **`EXPOSE <port>` is deterministic** — computed with the same port allocator `gina-init` runs inside the container (first port from `--start-port-from`, default `3100`), so the port you map is stable across rebuilds and is reported as `exposedPort` in the build result.
 
+#### Assets and dependencies
+
+The build context holds `manifest.json`, `env.json`, `package.json`, `package-lock.json`, the source folder of the
+bundle and `shared/`. Any other folder of the project stays out. Inside those two folders, these names are skipped at
+any depth: `node_modules`, `.git`, `.gitignore`, `.DS_Store`, `logs`, `tmp`, `cache`, `releases`, and symbolic links.
+Your `.gitignore` is not read, so a built file that Git ignores is copied.
+
+When `package.json` has `dependencies`, they are installed in the image with `npm ci --omit=dev`, or with
+`npm install --omit=dev` when there is no lockfile. `devDependencies` are not installed. So for compiled assets, either:
+
+- compile them on your machine or in your CI, before `gina image:build`; or
+- compile them in the image, from a build hook: put the compiler in `dependencies`, and the hook in the source folder
+  of the bundle or in `shared/`.
+
 Run the result with any OCI runtime:
 
 ```bash
