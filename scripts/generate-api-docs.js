@@ -31,7 +31,7 @@ const MODULES = [
   { id: 'routing',    title: 'Routing',    desc: 'Route dispatcher and URL builder',               files: ['routing/src/main.js']    },
   { id: 'cache',      title: 'Cache',      desc: 'In-memory and filesystem caching',               files: ['cache/src/main.js']      },
   { id: 'cron',       title: 'Cron',       desc: 'Scheduled task runner',                          files: ['cron/src/main.js']       },
-  { id: 'archiver',   title: 'Archiver',   desc: 'File archiving (tar, zip)',                      files: ['archiver/src/main.js']   },
+  { id: 'archiver',   title: 'Archiver',   desc: 'File archiving (zip)',                           files: ['archiver/src/main.js']   },
   { id: 'domain',     title: 'Domain',     desc: 'Domain and public-suffix validation',            files: ['domain/src/main.js']     },
   { id: 'math',       title: 'Math',       desc: 'Math utility helpers',                           files: ['math/index.js']          },
   { id: 'url',        title: 'URL',        desc: 'URL parsing and manipulation',                   files: ['url/index.js']           },
