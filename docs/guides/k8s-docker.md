@@ -112,6 +112,7 @@ Instead of individual env vars, you can mount a JSON config file:
     "path": "/app",
     "envs": ["dev", "prod"],
     "def_env": "prod",
+    "dev_env": "dev",
     "def_protocol": "http/2.0",
     "def_scheme": "https",
     "port_start": 3100,
@@ -320,7 +321,12 @@ WORKDIR /app
 
 # Bootstrap ~/.gina/ — runs once at build time, no socket server required.
 # Port 3100 maps to api@myproject/dev (GINA_DEF_ENV=dev).
-# Pass GINA_DEF_ENV=prod here if you build a separate production image.
+# For a separate production image, set all three here, and build the release
+# after gina-init, because outside the development environment the launcher
+# starts the built release, not the sources:
+#   GINA_DEF_ENV=prod  GINA_DEV_ENV=dev  GINA_DEF_SCOPE=production
+#   RUN gina-init && gina bundle:build api @myproject --env=prod --scope=production
+# The production port is not 3100: read it in ~/.gina/ports.json for EXPOSE.
 ENV GINA_PROJECT_NAME=myproject \
     GINA_BUNDLES=api \
     GINA_PROJECT_PATH=/app \
