@@ -519,7 +519,8 @@ persist or send.
 
 `query(options)` · JSON: `"query": { ... }`
 
-Validates the value against a remote endpoint (e.g. a uniqueness check).
+Validates the value against a remote endpoint (e.g. a uniqueness check): see
+[what the endpoint answers](#what-the-endpoint-answers).
 
 - In the **browser** it performs an asynchronous `XMLHttpRequest` and is
   effectively terminal — put it **last** in the chain.
@@ -556,6 +557,37 @@ internals never reach the form.
 
 A rule's own options win over the defaults, so anything you declare here
 overrides the built-in value rather than being merged under it.
+
+#### What the endpoint answers
+
+JSON, with a boolean `isValid`:
+
+```json
+{ "isValid": true }
+```
+
+The rule passes when `isValid` equals `validIf`. An answer without `isValid` counts as `false`.
+
+To choose the message of a failed check, add `error` and `fields`, whose keys are field names:
+
+```json
+{
+  "isValid": false,
+  "error": "Not available",
+  "fields": { "username": "This name is taken" }
+}
+```
+
+The message of the field is shown, unless the rule declares its own `error`. Both `error` and `fields` must be
+there: with one of them missing, `fields` is not read.
+
+In the browser, three things decide whether a request is sent, and what the form keeps:
+
+- **An earlier error stops it.** When a field checked before this one is already invalid, no request is sent. The
+  check runs once that field is corrected and the form is checked again.
+- **An unchanged value is not asked twice.** The earlier verdict, and its message, stand until the value changes.
+- **The value is put in lower case.** When the answer arrives, a string value is kept in lower case in the
+  form's data, as [`isEmail`](#isemail) does.
 
 :::caution Values containing `+` — declare `Content-Type` explicitly
 The request body of a `POST`, `PUT` or `PATCH` rule is JSON, but on **0.6.17 and earlier** it is labelled
