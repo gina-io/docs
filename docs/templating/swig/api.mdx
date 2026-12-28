@@ -78,11 +78,21 @@ Per-call options passed to [`render`](#render) / [`compile`](#compile) override 
 swig.setDefaultTZOffset(offset)
 ```
 
-Set the timezone offset (in minutes) used by the [`date`](./filters#date) filter when no explicit offset is passed.
+Set the timezone offset used by the [`date`](./filters#date) filter when no explicit offset is passed. The setting applies to every Swig instance in the process.
+
+| `offset` | Effect |
+| --- | --- |
+| a number | Minutes west of GMT, the same for every date: `-120` is GMT+2, `480` is GMT-8. The default is `0`. |
+| `'local'` | Each date is formatted with the offset it has in the process's own time zone (since `2.13.0`). |
 
 ```js
-swig.setDefaultTZOffset(-480); // PST
+swig.setDefaultTZOffset(480);     // PST, GMT-8
+swig.setDefaultTZOffset('local'); // the process's own time zone
 ```
+
+A number applies to every date, whatever the season. In a zone with a clock change, today's offset (`new Date().getTimezoneOffset()`) is therefore right only for part of the year: a date of the other season prints an hour off, and a local midnight can print the day before. Use `'local'` there. In a browser, the time zone is the browser's.
+
+Before `2.13.0`, `'local'` makes the filter print an empty string, or text such as `NaN` before `2.9.13`, so check [`swig.version`](#version) first if your code can run on an older release.
 
 ---
 

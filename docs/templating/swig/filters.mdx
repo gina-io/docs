@@ -87,10 +87,12 @@ PHP-style date format. Accepts a `Date`, ISO string, or timestamp. A missing, `n
 | Arg | Type | Description |
 | --- | --- | --- |
 | `format` | string | PHP date format string |
-| `offset` | number | Optional minutes offset from UTC |
+| `offset` | number | Optional offset in minutes west of GMT: `-120` is GMT+2, `0` is UTC |
 | `abbr` | string | Optional timezone abbreviation |
 
-Set a process-wide default offset with [`swig.setDefaultTZOffset(minutes)`](./api#setdefaulttzoffset).
+Without an `offset`, dates are formatted in UTC. Change that for the whole process with [`swig.setDefaultTZOffset()`](./api#setdefaulttzoffset): it takes a number of minutes, or `'local'` (since `2.13.0`) to format each date with the offset it has in the process's own time zone.
+
+Before `2.13.0`, an `offset` of `0` was read as no offset and gave the default one, and the format `h` printed `0` at noon and `00` at midnight, where it now prints `12`.
 
 ## default
 
