@@ -29,6 +29,25 @@ Every file that was served is served as before.
 
 **Action: upgrade, then restart your bundles.** No configuration changes, and no re-bake: `gina.min.js` is the same.
 
+### Security — a multipart request whose content type cannot be read is a 400 (bundle restart)
+
+A `multipart/form-data` request whose content type cannot be read is answered `400`
+`Malformed multipart/form-data content type`, with both engines.
+[Uploads](/guides/file-uploads) that were accepted are accepted as before.
+
+**Action: upgrade, then restart your bundles.** No re-bake.
+
+### Security — a file type is one that `core/mime.types` lists (bundle restart)
+
+An extension that `core/mime.types` does not list is never taken for a file type: such a URL goes to the router.
+The status-code and content-coding tables are read the same way.
+Every [file](/reference/statics) that was served is served as before.
+
+If your own code reads one of these tables through `getConfig()`, read it with `table[key]` or
+`Object.keys(table)`: a method called on the table itself no longer works.
+
+**Action: upgrade, then restart your bundles.** No re-bake.
+
 ---
 
 ## 0.7.17 → 0.7.18
