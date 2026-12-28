@@ -408,7 +408,7 @@ the plugin. See the [CSRF guide](../guides/csrf) for the full reference.
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `secret` | string | — | HMAC secret used to sign and verify CSRF tokens. Accepts a `${secret:KEY}` [placeholder](../guides/secrets) resolved at config-load time from the framework environment first, then `process.env[KEY]`. Falls back to `GINA_CSRF_SECRET` when absent. The factory throws at bundle startup when none of the three sources (`opts.secret` > `settings.csrf.secret` > env var) resolves to a non-empty value |
+| `secret` | string | — | HMAC secret used to sign and verify CSRF tokens. Accepts a `${secret:KEY}` [placeholder](../guides/secrets) resolved at config-load time from the framework environment first, then `process.env[KEY]`, then the source that [`secrets`](#secrets) declares. Falls back to `GINA_CSRF_SECRET` when absent. The factory throws at bundle startup when none of the three sources (`opts.secret` > `settings.csrf.secret` > env var) resolves to a non-empty value |
 | `cookieName` | string | `"gina-csrf-token"` | Name of the signed token cookie issued on safe-method requests |
 | `headerName` | string | `"X-Gina-CSRF-Token"` | Request header the middleware reads on mutating requests (POST / PUT / PATCH / DELETE) |
 | `fieldName` | string | `"_csrf"` | Form field the middleware accepts as a fallback when the header is absent |
@@ -429,6 +429,27 @@ openssl rand -base64 64
 Set the resulting value in `env.json` (`{ "dev": { "GINA_CSRF_SECRET": "<paste>" } }`)
 or pass it directly via the deployment platform's secret-injection mechanism.
 :::
+
+### `secrets`
+
+Declares where a `${secret:KEY}` placeholder is looked up when the environment does not hold the key. A
+non-empty environment value always wins. Leave the block out to read the environment only. See the
+[Secrets guide](../guides/secrets) for the full reference.
+
+```json
+{
+  "secrets": {
+    "file": ["${homedir}/secrets.env", "${homedir}/${scope}/secrets.env"]
+  }
+}
+```
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `file` | string \| array | — | One `.env`-style file, or several: a later file wins over an earlier one. A file that does not exist is skipped; one that exists and cannot be read stops the boot. |
+| `exec` | object | — | A command whose output gives the secrets, run at boot with a time limit. See [the exec bridge](../guides/secrets#exec-bridge-secrets-settingssecretsexec). |
+
+`file` and `exec` cannot be declared together. A key found in no source stops the bundle's start.
 
 ### `auth`
 

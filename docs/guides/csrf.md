@@ -139,9 +139,9 @@ is **no dev fallback**:
 1. **`opts.secret`** — passed to `gina.plugins.Csrf({ secret: ... })`.
    Reserved for the test harness.
 2. **`settings.json > csrf.secret`** — recommended for new bundles.
-   Supports `${secret:KEY}` placeholders (filled by `lib/secrets` at
-   config-load time from `process.env[KEY]`), so the env var can carry
-   any name your deployment uses. See [Secrets in bundle config](/guides/secrets)
+   Supports `${secret:KEY}` placeholders (filled at config-load time
+   from the environment, then from the source that `settings.secrets`
+   declares, if any), so the key can carry any name your deployment uses. See [Secrets in bundle config](/guides/secrets)
    for the resolver story.
 3. **`process.env.GINA_CSRF_SECRET`** — back-compat. Always honoured
    when the other two are unset.
@@ -170,7 +170,7 @@ openssl rand -base64 64
 }
 ```
 
-`${secret:MY_CSRF_KEY}` is filled from `process.env.MY_CSRF_KEY` at
+`${secret:MY_CSRF_KEY}` is filled from the `MY_CSRF_KEY` environment variable at
 config-load time, before the plugin reads `settings.csrf.secret`.
 
 ### Option B — `GINA_CSRF_SECRET` env var (back-compat)
