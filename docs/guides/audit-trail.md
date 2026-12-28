@@ -247,6 +247,9 @@ to verify an exact file, or `--format=json` for a machine-readable report. The
 signing key resolves from `audit.chain.secret` or `GINA_AUDIT_SECRET`, exactly as
 at boot. See the [`gina audit` CLI reference](/cli/cli-audit).
 
+The chain shows a change only when it is checked. So run the command on a schedule (cron, a Kubernetes
+`CronJob`) and raise an alert on any exit code but `0`: PCI-DSS 10.3.4 asks for that alert, not for the chain alone.
+
 ---
 
 ## Automatic authorization denials — `authz.denied`
