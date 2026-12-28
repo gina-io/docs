@@ -367,6 +367,9 @@ values land in the environment, which every tier already prefers.
   did not know. Unknown tokens are preserved verbatim by design, so a typo
   would otherwise become a silent lookup for a literally-named file that
   never exists.
+- **Keep declared files private on the host.** Give each one mode `0600`, with the
+  user that runs the bundle as its owner. Gina does not check the mode, so a file
+  that other users of the host can read gives away every value in it.
 - **Keep declared files out of `git`.** They are plaintext by definition.
   Since `0.6.9` `gina project:add` writes a `.gitignore` when the project has
   none, carrying `.env`, `.env.*` and `*.env` (with `!.env.example` and
