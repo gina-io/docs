@@ -19,6 +19,18 @@ upward to the target version.
 
 ---
 
+## 0.7.18 → 0.7.19
+
+### Security — a static file whose name cannot be read is a 404 (bundle restart)
+
+A [static file](/reference/statics) whose name cannot be read is now answered `404`, like a file that is missing.
+This holds with both engines, for the files of `statics.json`, of the public folder and of Gina's own browser library.
+Every file that was served is served as before.
+
+**Action: upgrade, then restart your bundles.** No configuration changes, and no re-bake: `gina.min.js` is the same.
+
+---
+
 ## 0.7.17 → 0.7.18
 
 ### Security — the `fs` output cache gives each URL a file of its own (bundle restart)
