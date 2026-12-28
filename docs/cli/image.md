@@ -118,7 +118,7 @@ Where the build executes, in precedence order:
 With none of the three available the command fails (exit `1`) naming both descriptor surfaces. A descriptor **without** a port defers entirely to your ssh config — host aliases that define their own `Port` / `ProxyCommand` (an OrbStack machine's `<name>@orb`, for instance) work as-is.
 
 :::note Secrets are never baked
-`${secret:KEY}` placeholders in the project's config ride **byte-verbatim** into the image and resolve from the *container's* environment at runtime — no secret value is ever read, resolved or baked at build time. Supply them when you run the container (`podman run -e MY_KEY=…`), not when you build it. See the [Secrets guide](/guides/secrets).
+`${secret:KEY}` placeholders in the project's config ride **byte-verbatim** into the image and resolve from the *container's* environment at runtime — no secret value is ever read, resolved or baked at build time. Supply them when you run the container (`podman run -e MY_KEY=…`), not when you build it. A path declared in `settings.json > secrets.file` is looked up inside the container, and a file that is not there is no error: mount it, or give the values in the environment. See the [Secrets guide](/guides/secrets).
 :::
 
 ### Examples
