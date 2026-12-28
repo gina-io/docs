@@ -125,8 +125,9 @@ complementary halves:
 - **Tamper-evidence — available (`0.6.0`).** Opt in with `audit.chain` and every
   record carries an HMAC hash chain, making an edited, deleted, inserted, or
   reordered record *detectable* offline with `gina audit:verify`. This is
-  *change-detection* — PCI-DSS v4.0.1's **10.3.4** — the complement to the
-  isolation above: the chain catches tampering on the live file; WORM gives the
+  *change-detection* — PCI-DSS v4.0.1's **10.3.4**, which also asks that a change
+  raise an alert: run `gina audit:verify` on a schedule and alert on any exit code
+  but `0`. It is the complement to the isolation above: the chain catches tampering on the live file; WORM gives the
   unrewritable copy. Because the signing key lives in the writing process, the
   chain does **not** defend against a compromised application — that is exactly
   what the WORM copy covers. See the
