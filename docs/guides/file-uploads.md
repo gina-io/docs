@@ -126,6 +126,9 @@ answer, or once more than 8 MB has been dropped (`maxFieldsSize` when that is
 larger), Gina closes the connection. On Bun these limits apply from Bun 1.4.3, to
 a kept-alive connection.
 
+*Since 0.7.19*, a request whose content type cannot be read is rejected with **HTTP 400**
+(`Malformed multipart/form-data content type`): nothing is staged, and its action does not run.
+
 A staged part of a request
 that does complete (a server-generated `.part` file in the landing directory) has
 exactly **two** reclaim paths: the move performed when `self.store()` publishes

@@ -739,11 +739,12 @@ nested inside the button, such as
 `<button type="submit"><span>Save</span></button>`, are refused the same way
 while the trigger is marked — with the same 0.6.7 pending-verdict exception.
 
-Programmatic routes — `form.requestSubmit()` and
-`gina.validator.$forms[formId].submit()` — are not gestures and are
-deliberately not gated by the marker. What blocks them is Gina's validity check
-at submit time, and that check runs whether or not a submit control was ever
-discovered. Since 0.6.7 a programmatic submit issued while a `query` verdict is
+`gina.validator.$forms[formId].submit()` is not a gesture and is deliberately not
+gated by the marker. What blocks it is Gina's validity check at submit time, and
+that check runs whether or not a submit control was ever discovered.
+`form.requestSubmit()` is refused like a gesture while the control is marked: the
+browser sends the same trusted `submit` event for both.
+Since 0.6.7 a programmatic submit issued while a `query` verdict is
 on the wire also waits for it and completes — previously it could stall
 silently.
 
@@ -1601,17 +1602,17 @@ Events are attached with `.on(eventName, handler)`:
 ```js
 // gina is the global; the form id here is "signup".
 gina.validator.$forms['signup'].on('submit', function (event, result) {
-  // Binding 'submit' intercepts the validated submit BEFORE the default
-  // AJAX send — you take over from here (e.g. call .send() yourself).
+  // Runs after the validation, in place of Gina's own AJAX send. A click on a
+  // <button type="submit"> does NOT come here: see the end of this section.
   if (result.isValid()) {
-    gina.validator.$forms['signup'].send(result.toData());
+    gina.validator.$forms['signup'].send(result.data);
   }
 });
 ```
 
 A `ready.<formId>` event fires once a form is wired, in case you need to run
-setup after binding. Binding `submit` replaces Gina's default auto-send for
-that form — only do it when you mean to take control of submission.
+setup after binding. Binding `submit` replaces Gina's own send for some submits
+only: see [Which submits call your handler](#which-submits-call-your-handler).
 
 *Changed in 0.7.4:* `.reBind()` detaches exactly what the previous bind attached
 before binding the form again, so calling it repeatedly no longer stacks
@@ -1653,6 +1654,52 @@ with the auto-boot: its `ready` handler still fires and forms already bound at
 page load are not re-scanned — so a bundle that constructed the validator before
 auto-boot keeps working unchanged.
 :::
+
+#### Which submits call your handler
+
+Your `submit` handler replaces Gina's own send, but only for a submit that
+reaches the form as a `submit` event. Gina answers a click on the submit control
+itself: it validates, then sends, and does not call your handler.
+
+| How the form is submitted | Your handler |
+|---|---|
+| A click on a `<button type="submit">` | not called, Gina sends |
+| A click on an `<a data-gina-form-submit="true">` | not called, Gina sends |
+| Enter in a field, when the form's first submit button is a `<button type="submit">` (the browser clicks it) | not called, Gina sends |
+| A click on markup inside that button or link, such as the `<span>` of `<button type="submit"><span>Save</span></button>` | called |
+| A click on an `<input type="submit">` | called |
+| Enter in a form with no submit button (browsers do this only when the form has a single text field) | called |
+| `form.requestSubmit()` | called |
+| `gina.validator.$forms[formId].submit()` | called |
+
+While the submit control is [marked as gated](#the-submit-control), Gina refuses
+the submit before it calls your handler. Only `$forms[formId].submit()` is not
+refused.
+
+To take over every submit, use a `type="button"` in place of the submit button,
+and submit the form from its click:
+
+```html
+<button type="button" id="signup-save">Create account</button>
+```
+
+```js
+document.getElementById('signup-save').addEventListener('click', function () {
+  gina.validator.$forms['signup'].submit();
+});
+```
+
+Every click then calls your handler. Three things change:
+
+- **Your handler receives invalid forms too.** `result.isValid()` is then `false`
+  and `result.error` holds the errors by field. Gina does not reveal them for you.
+- **The button is not a submit control.** Gina does not mark it while the form is
+  invalid, and gives it no [loading state](#loading-state).
+- **Enter submits nothing** when the form has more than one text field.
+
+`form.requestSubmit()` works in that listener too, but the browser first runs its
+own checks (`required`, `type="email"`, …). If one fails, there is no `submit`
+event and your handler is not called.
 
 ---
 
